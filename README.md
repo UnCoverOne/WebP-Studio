@@ -21,11 +21,11 @@ cmake --build build --config Release
 windeployqt --release --qmldir qml --dir dist build/Release/WebPStudio.exe
 ```
 
-GitHub Actions runs the complete build and uploads a portable ZIP artifact at **Actions → Windows Qt build**. The first artifact may need testing on a Windows machine before a release is labelled stable.
+GitHub Actions builds the project and runs the native lossless RGBA verification test before uploading the application. It uploads a portable ZIP artifact at **Actions → Windows Qt build**. The first artifact may need testing on a Windows machine before a release is labelled stable.
 
 Native `libwebp.lib` and `libwebpmux.lib` are taken from the user-supplied Google libwebp 1.6.0 Windows x64 distribution. These are statically linked; licensing details are in the upstream [WebP repository](https://github.com/webmproject/libwebp).
 
-**Note:** True optical background refraction is not yet implemented. The current QML material system uses translucent surfaces, specular gradients and shadows; it is a foundation for a richer shader layer. Lossless output preserves pixel values of decoded 8-bit sources, not original file bytes; JPEG cannot be made intrinsically lossless by converting it to WebP.
+**Note:** True optical background refraction is not yet implemented. The current QML material system uses translucent surfaces, an animated GPU specular shader and shadows; it is a foundation for a richer shader layer. Lossless output preserves pixel values of decoded 8-bit sources, not original file bytes; JPEG cannot be made intrinsically lossless by converting it to WebP.
 
 ## Operational details
 

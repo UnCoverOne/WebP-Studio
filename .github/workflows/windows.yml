@@ -35,6 +35,9 @@ jobs:
       - name: Build
         shell: pwsh
         run: cmake --build build --config Release --parallel 4
+      - name: Test native codec
+        shell: pwsh
+        run: ctest --test-dir build -C Release --output-on-failure
       - name: Deploy Qt runtime
         shell: pwsh
         run: |

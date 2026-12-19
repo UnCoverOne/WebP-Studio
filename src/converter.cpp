@@ -48,6 +48,7 @@ Encoded encode(const QString &source, const QString &mode, int quality, int effo
     WebPPicture picture;
     if (!WebPPictureInit(&picture)) return {{}, "libwebp picture ABI mismatch"};
     picture.width=image.width(); picture.height=image.height();
+    picture.use_argb=(mode=="lossy")?0:1;
     if (!WebPPictureImportRGBA(&picture, image.constBits(), static_cast<int>(image.bytesPerLine()))) {
         WebPPictureFree(&picture); return {{}, "Unable to import pixel data"};
     }

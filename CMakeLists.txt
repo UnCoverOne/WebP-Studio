@@ -34,3 +34,15 @@ qt_add_shaders(WebPStudio "webpstudio_glass"
   BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
   FILES assets/glass.frag
 )
+
+include(CTest)
+if(BUILD_TESTING)
+  add_executable(webp-native-test tests/native_codec_test.cpp)
+  if(WIN32)
+    target_include_directories(webp-native-test PRIVATE "${WEBP_ROOT}/include")
+    target_link_libraries(webp-native-test PRIVATE "${WEBP_ROOT}/lib/libwebp.lib")
+  else()
+    target_link_libraries(webp-native-test PRIVATE PkgConfig::WEBP)
+  endif()
+  add_test(NAME lossless-rgba-roundtrip COMMAND webp-native-test)
+endif()

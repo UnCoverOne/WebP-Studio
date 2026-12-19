@@ -13,6 +13,9 @@ qt_add_qml_module(WebPStudio URI WebPStudio VERSION 1.0
   RESOURCES assets/mark.svg
 )
 if(WIN32)
+  set(ICON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico")
+  configure_file(assets/app.rc.in "${CMAKE_CURRENT_BINARY_DIR}/app.rc" @ONLY)
+  target_sources(WebPStudio PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/app.rc")
   set(WEBP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/third_party/libwebp-1.6.0-windows-x64")
   target_include_directories(WebPStudio PRIVATE "${WEBP_ROOT}/include")
   target_link_libraries(WebPStudio PRIVATE "${WEBP_ROOT}/lib/libwebp.lib" "${WEBP_ROOT}/lib/libwebpmux.lib")
@@ -25,3 +28,9 @@ target_link_libraries(WebPStudio PRIVATE Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick 
 set_target_properties(WebPStudio PROPERTIES WIN32_EXECUTABLE TRUE MACOSX_BUNDLE TRUE)
 install(TARGETS WebPStudio RUNTIME DESTINATION . BUNDLE DESTINATION .)
 target_link_libraries(WebPStudio PRIVATE Qt6::Concurrent)
+
+qt_add_shaders(WebPStudio "webpstudio_glass"
+  PREFIX "/shaders"
+  BASE "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+  FILES assets/glass.frag
+)

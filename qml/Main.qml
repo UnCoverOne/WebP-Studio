@@ -44,7 +44,7 @@ Window {
                 Text { text: "CRAFTED IMAGE CONVERSION"; color: muted; font.pixelSize: 9; font.letterSpacing: 1.8; font.weight: Font.Medium }
             }
         }
-        MouseArea { anchors { left: parent.left; right: controls.left; top: parent.top; bottom: parent.bottom }; onPressed: window.startSystemMove(); onDoubleClicked: window.visibility===Window.Maximized?window.showNormal():window.showMaximized() }
+        MouseArea { anchors { left: parent.left; right: controls.left; top: parent.top; bottom: parent.bottom } onPressed: window.startSystemMove(); onDoubleClicked: window.visibility===Window.Maximized?window.showNormal():window.showMaximized() }
         Row { id: controls; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
             Repeater { model: ["−", "□", "×"]
                 delegate: Rectangle { required property int index; required property string modelData; width: 34; height: 30; radius: 11; color: buttonArea.containsMouse ? (index===2 ? "#f36f7b" : (dark?"#466079":"#e8ffffff")) : "#20ffffff";
@@ -152,11 +152,11 @@ Window {
                         }
                     }
                     Column { width: parent.width; visible: converter.mode!=="lossless"; spacing: 4
-                        Row { width: parent.width; Text { text: "Image quality"; color: ink; font.pixelSize: 13 }; Item {width:parent.width-170;height:1}; Text {text:converter.quality+"%";color:ink;font.pixelSize:12;font.weight:Font.Bold} }
+                        Row { width: parent.width; Text { text: "Image quality"; color: ink; font.pixelSize: 13 } Item {width:parent.width-170;height:1} Text {text:converter.quality+"%";color:ink;font.pixelSize:12;font.weight:Font.Bold} }
                         Slider { width: parent.width; from:0;to:100;stepSize:1;value:converter.quality;onMoved:converter.quality=Math.round(value) }
                     }
                     Column { width: parent.width; spacing: 4
-                        Row { width: parent.width; Text {text:"Compression effort";color:ink;font.pixelSize:13}; Item {width:parent.width-186;height:1};Text{text:converter.effort+" / 9";color:ink;font.pixelSize:12;font.weight:Font.Bold} }
+                        Row { width: parent.width; Text {text:"Compression effort";color:ink;font.pixelSize:13} Item {width:parent.width-186;height:1}Text{text:converter.effort+" / 9";color:ink;font.pixelSize:12;font.weight:Font.Bold} }
                         Slider { width:parent.width;from:0;to:9;stepSize:1;value:converter.effort;onMoved:converter.effort=Math.round(value) }
                         Text { text: "Higher effort reduces file size but takes longer."; font.pixelSize: 10; color: muted; wrapMode: Text.Wrap; width: parent.width }
                     }
@@ -191,7 +191,7 @@ Window {
             GlassButton { text:"Open output"; symbol:"↗"; dark:window.dark; implicitHeight:38; onClicked:converter.revealOutput() }
             GlassButton { text:converter.busy?"Cancel":"Convert to WebP"; symbol:converter.busy?"■":"✦"; primary:true; dark:window.dark; enabledButton:converter.busy||converter.count>0; implicitHeight:38; onClicked:converter.busy?converter.cancel():converter.convertAll() }
         }
-        Rectangle { anchors {left:parent.left;bottom:parent.bottom;right:parent.right}; height: 3; radius: 2; visible:converter.busy; color:"#20ffffff"
+        Rectangle { anchors {left:parent.left;bottom:parent.bottom;right:parent.right} height: 3; radius: 2; visible:converter.busy; color:"#20ffffff"
             Rectangle {width:parent.width*converter.progress;height:3;radius:2;color:"#4a83f4";Behavior on width {NumberAnimation{duration:170}}}
         }
     }

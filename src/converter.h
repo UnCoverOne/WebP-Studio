@@ -30,6 +30,9 @@ class Converter : public QAbstractListModel {
     Q_PROPERTY(bool skipLarger READ skipLarger WRITE setSkipLarger NOTIFY settingsChanged)
     Q_PROPERTY(bool exactAlpha READ exactAlpha WRITE setExactAlpha NOTIFY settingsChanged)
     Q_PROPERTY(bool recursive READ recursive WRITE setRecursive NOTIFY settingsChanged)
+    Q_PROPERTY(bool dark READ dark WRITE setDark NOTIFY settingsChanged)
+    Q_PROPERTY(bool removeWhite READ removeWhite WRITE setRemoveWhite NOTIFY settingsChanged)
+    Q_PROPERTY(int whiteTolerance READ whiteTolerance WRITE setWhiteTolerance NOTIFY settingsChanged)
     Q_PROPERTY(QString summary READ summary NOTIFY summaryChanged)
 public:
     enum Roles { NameRole=Qt::UserRole+1, PathRole, ThumbnailRole, InputRole, OutputRole, StatusRole, DimensionsRole, ErrorRole };
@@ -47,6 +50,12 @@ public:
     bool skipLarger() const { return m_skipLarger; }
     bool exactAlpha() const { return m_exactAlpha; }
     bool recursive() const { return m_recursive; }
+    bool dark() const { return m_dark; }
+    bool removeWhite() const { return m_removeWhite; }
+    int whiteTolerance() const { return m_whiteTolerance; }
+    void setDark(bool value);
+    void setRemoveWhite(bool value);
+    void setWhiteTolerance(int value);
     QString summary() const { return m_summary; }
     void setOutputFolder(const QString &folder);
     void setMode(const QString &mode);
@@ -70,6 +79,8 @@ signals:
 private:
     QVector<ImageJob> m_jobs;
     bool m_busy=false, m_skipLarger=true, m_exactAlpha=true, m_recursive=true;
+    bool m_dark=true, m_removeWhite=false;
+    int m_whiteTolerance=20;
     int m_quality=92, m_effort=9;
     double m_progress=0;
     QString m_mode="lossless", m_outputFolder, m_summary="Add images to get started";

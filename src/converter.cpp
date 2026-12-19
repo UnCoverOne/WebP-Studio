@@ -21,7 +21,28 @@
 
 namespace {
 struct Encoded { QByteArray bytes; QString error; };
-Encoded encode(const QString &source, const QString &mode, int quality, int effort, bool exactAlpha) {
+// Flood only border-connected near-white pixels; preserve enclosed white details.
+void removeWhiteBackground(QImage &image, int tolerance) {
+    const int w=image.width(), h=image.height();
+    const int threshold=255-std::clamp(tolerance,0,100);
+    QVector<qsizetype> queue;
+    auto visit=[&](int x,int y) {
+        uchar *p=image.scanLine(y)+4*x;
+        if(p[3]==0 || std::min({p[0],p[1],p[2]})<threshold) return;
+        p[3]=0;
+        queue.append(qsizetype(y)*w+x);
+    };
+    for(int x=0;x<w;++x){visit(x,0);visit(x,h-1);}
+    for(int y=0;y<h;++y){visit(0,y);visit(w-1,y);}
+    for(qsizetype i=0;i<queue.size();++i){
+        int x=int(queue[i]%w), y=int(queue[i]/w);
+        if(x>0)visit(x-1,y);
+        if(x+1<w)visit(x+1,y);
+        if(y>0)visit(x,y-1);
+        if(y+1<h)visit(x,y+1);
+    }
+}
+Encoded encode(const QString &source, const QString &mode, int quality, int effort, bool exactAlpha, bool removeWhite, int whiteTolerance) {
     QImageReader reader(source);
     reader.setAutoTransform(true);
     QImage image=reader.read();
@@ -30,6 +51,7 @@ Encoded encode(const QString &source, const QString &mode, int quality, int effo
     if (image.format()==QImage::Format_RGBA64 || image.format()==QImage::Format_RGBA64_Premultiplied || image.format()==QImage::Format_RGBX64)
         return {{}, "16-bit/channel input is unsupported for pixel-perfect conversion"};
     image=image.convertToFormat(QImage::Format_RGBA8888);
+    if(removeWhite) removeWhiteBackground(image,whiteTolerance);
     WebPConfig config;
     if (!WebPConfigInit(&config)) return {{}, "libwebp ABI mismatch"};
     if (mode == "lossless") {
@@ -94,6 +116,9 @@ Converter::Converter(QObject *parent):QAbstractListModel(parent) {
     m_effort=settings.value("effort",9).toInt();
     m_skipLarger=settings.value("skipLarger",true).toBool();
     m_exactAlpha=settings.value("exactAlpha",true).toBool();
+    m_dark=settings.value("darkAppearance",true).toBool();
+    m_removeWhite=settings.value("removeWhite",false).toBool();
+    m_whiteTolerance=std::clamp(settings.value("whiteTolerance",20).toInt(),0,100);
     m_recursive=settings.value("recursive",true).toBool();
     connect(&m_worker,&QFutureWatcher<void>::finished,this,[this]{setBusy(false); refreshSummary(); emit notice(m_cancelled?"Conversion stopped":"Conversion finished");});
 }
@@ -115,6 +140,9 @@ void Converter::setEffort(int v){m_effort=std::clamp(v,0,9);QSettings("WebP Stud
 void Converter::setSkipLarger(bool v){m_skipLarger=v;QSettings("WebP Studio","WebP Studio").setValue("skipLarger",v);emit settingsChanged();}
 void Converter::setExactAlpha(bool v){m_exactAlpha=v;QSettings("WebP Studio","WebP Studio").setValue("exactAlpha",v);emit settingsChanged();}
 void Converter::setRecursive(bool v){m_recursive=v;QSettings("WebP Studio","WebP Studio").setValue("recursive",v);emit settingsChanged();}
+void Converter::setDark(bool v){if(m_dark==v)return;m_dark=v;QSettings("WebP Studio","WebP Studio").setValue("darkAppearance",v);emit settingsChanged();}
+void Converter::setRemoveWhite(bool v){if(m_busy||m_removeWhite==v)return;m_removeWhite=v;QSettings("WebP Studio","WebP Studio").setValue("removeWhite",v);emit settingsChanged();}
+void Converter::setWhiteTolerance(int v){if(m_busy)return;m_whiteTolerance=std::clamp(v,0,100);QSettings("WebP Studio","WebP Studio").setValue("whiteTolerance",m_whiteTolerance);emit settingsChanged();}
 QString Converter::readableBytes(qint64 bytes) const {double n=bytes;QStringList units={"B","KB","MB","GB"};int i=0;while(n>=1024&&i<3){n/=1024;++i;}return QString::number(n,'f',i?1:0)+" "+units[i];}
 void Converter::addUrls(const QList<QUrl> &urls){QStringList paths;for(const auto &u:urls)if(u.isLocalFile())paths<<u.toLocalFile();addFiles(paths);}
 void Converter::addFiles(const QStringList &paths){
@@ -141,16 +169,16 @@ void Converter::refreshSummary(){int done=0,skipped=0,failed=0; qint64 original=
 void Converter::convertAll(){
     if(m_busy||m_jobs.isEmpty())return;
     m_cancelled=false;m_progress=0;emit progressChanged();setBusy(true);
-    const auto jobs=m_jobs;const QString folder=m_outputFolder,mode=m_mode;const int quality=m_quality,effort=m_effort;const bool skip=m_skipLarger,exact=m_exactAlpha;
-    m_worker.setFuture(QtConcurrent::run([this,jobs,folder,mode,quality,effort,skip,exact]{
+    const auto jobs=m_jobs;const QString folder=m_outputFolder,mode=m_mode;const int quality=m_quality,effort=m_effort;const bool removeWhite=m_removeWhite;const int whiteTolerance=m_whiteTolerance;const bool skip=m_skipLarger&&!removeWhite,exact=m_exactAlpha;
+    m_worker.setFuture(QtConcurrent::run([this,jobs,folder,mode,quality,effort,skip,exact,removeWhite,whiteTolerance]{
         for(int i=0;i<jobs.size();++i){if(m_cancelled)break;const auto &job=jobs[i];
-            if(job.status=="Converted") {QMetaObject::invokeMethod(this,[this,i,job]{applyResult(i,job.outputBytes,job.status,job.error);},Qt::BlockingQueuedConnection);continue;}
+            if(job.status=="Converted" && !removeWhite) {QMetaObject::invokeMethod(this,[this,i,job]{applyResult(i,job.outputBytes,job.status,job.error);},Qt::BlockingQueuedConnection);continue;}
             QString destDir=folder.isEmpty()?QFileInfo(job.source).absolutePath():folder;
             QDir().mkpath(destDir);
             QString dest=QDir(destDir).filePath(QFileInfo(job.source).completeBaseName()+".webp");
             // Avoid overwriting unrelated existing outputs; assign deterministic numbered names.
             if(QFileInfo::exists(dest)){int counter=2;const QString base=QFileInfo(job.source).completeBaseName();while(QFileInfo::exists(dest))dest=QDir(destDir).filePath(QString("%1-%2.webp").arg(base).arg(counter++));}
-            auto result=encode(job.source,mode,quality,effort,exact);
+            auto result=encode(job.source,mode,quality,effort,exact,removeWhite,whiteTolerance);
             QString status="Converted",error; qint64 bytes=result.bytes.size();
             if(!result.error.isEmpty()){status="Failed";error=result.error;bytes=0;}
             else if(skip && result.bytes.size()>=job.inputBytes){status="Skipped";error="Output would not be smaller";bytes=0;}

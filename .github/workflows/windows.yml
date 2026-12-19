@@ -1,0 +1,74 @@
+name: Windows Qt build
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: 'qtshadertools qtimageformats'
+          cache: true
+      - name: Acquire official libwebp 1.6.0 (SHA-256 pinned)
+        shell: pwsh
+        run: |
+          $url = 'https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0-windows-x64.zip'
+          Invoke-WebRequest $url -OutFile libwebp.zip
+          $hash = (Get-FileHash libwebp.zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne '48886f506b21f62e4661f0f4cbfca19800897c385128e8902542d29a950c93f1') { throw "libwebp checksum mismatch" }
+          Expand-Archive -Path libwebp.zip -DestinationPath third_party
+      - name: Configure
+        shell: pwsh
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        shell: pwsh
+        run: cmake --build build --config Release --parallel 4
+      - name: Test native codec
+        shell: pwsh
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Deploy Qt runtime
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item build/Release/WebPStudio.exe dist/WebPStudio.exe
+          windeployqt --release --qmldir qml --dir dist dist/WebPStudio.exe
+      - name: Render UI smoke-test screenshot
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QT_QUICK_BACKEND = 'software'
+          $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Offscreen GUI smoke test failed: $($process.ExitCode)" }
+          if (!(Test-Path WebPStudio-preview.png)) { throw "UI screenshot missing" }
+      - name: Upload UI screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebPStudio-UI-preview
+          path: WebPStudio-preview.png
+          if-no-files-found: error
+      - name: Verify executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path dist/WebPStudio.exe)) { throw "Executable missing" }
+          Get-ChildItem dist -Recurse | Select-Object -First 30 FullName
+      - name: Package portable app
+        shell: pwsh
+        run: Compress-Archive -Path dist/* -DestinationPath WebPStudio-Windows-x64.zip
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebPStudio-Windows-x64
+          path: WebPStudio-Windows-x64.zip
+          if-no-files-found: error

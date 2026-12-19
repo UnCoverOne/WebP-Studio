@@ -19,7 +19,7 @@ jobs:
           host: windows
           target: desktop
           arch: win64_msvc2022_64
-          modules: 'qtshadertools'
+          modules: 'qtshadertools qtimageformats'
           cache: true
       - name: Acquire official libwebp 1.6.0 (SHA-256 pinned)
         shell: pwsh

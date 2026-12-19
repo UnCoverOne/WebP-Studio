@@ -6,10 +6,13 @@
 #include <QQuickWindow>
 #include <QTimer>
 #include <QImage>
+#include <QFont>
 #include "converter.h"
 int main(int argc,char **argv){
     QGuiApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QGuiApplication app(argc,argv);app.setApplicationName("WebP Studio");app.setOrganizationName("WebP Studio");
+    app.setFont(QFont("Segoe UI", 10));
+    QQuickWindow::setTextRenderType(QQuickWindow::NativeTextRendering);
     QQuickStyle::setStyle("Basic");
     Converter converter;
     QQmlApplicationEngine engine;

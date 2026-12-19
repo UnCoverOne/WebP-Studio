@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 
 Rectangle {
     id: panel
@@ -9,13 +8,13 @@ Rectangle {
     color: dark ? (subtle ? "#172b4555" : "#24435d77") : (subtle ? "#d8ffffff" : "#eeffffff")
     border.width: 1
     border.color: dark ? "#50f7ffff" : "#eaffffff"
-    layer.enabled: true
-    layer.effect: MultiEffect {
-        shadowEnabled: true
-        shadowColor: panel.dark ? "#20001d38" : "#260c5c96"
-        shadowBlur: 0.6
-        shadowVerticalOffset: 6
-        shadowHorizontalOffset: 0
+    // Geometry fallback remains visible on software renderers; shader adds GPU glints.
+    Rectangle {
+        z: -1
+        anchors.fill: parent
+        anchors.margins: -5
+        radius: panel.radius + 5
+        color: panel.dark ? "#15243d62" : "#23526b94"
     }
     Rectangle {
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }

@@ -44,6 +44,20 @@ jobs:
           New-Item -ItemType Directory -Force dist | Out-Null
           Copy-Item build/Release/WebPStudio.exe dist/WebPStudio.exe
           windeployqt --release --qmldir qml --dir dist dist/WebPStudio.exe
+      - name: Render UI smoke-test screenshot
+        shell: pwsh
+        run: |
+          $env:QT_QPA_PLATFORM = 'offscreen'
+          $env:QT_QUICK_BACKEND = 'software'
+          $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "Offscreen GUI smoke test failed: $($process.ExitCode)" }
+          if (!(Test-Path WebPStudio-preview.png)) { throw "UI screenshot missing" }
+      - name: Upload UI screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebPStudio-UI-preview
+          path: WebPStudio-preview.png
+          if-no-files-found: error
       - name: Verify executable
         shell: pwsh
         run: |

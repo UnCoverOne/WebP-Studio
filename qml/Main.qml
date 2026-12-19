@@ -14,7 +14,16 @@ Window {
     color: window.dark ? "#14283d" : "#c3d6ed"
     readonly property bool dark: converter.dark
     property color ink: window.dark ? "#eff7ff" : "#213850"
-    property color muted: window.dark ? "#a4b9d1" : "#758aa2"
+    property color muted: window.dark ? "#a4b9d1" : "#435b73"
+    palette.window: window.dark ? "#20334b" : "#eaf2fa"
+    palette.windowText: ink
+    palette.text: ink
+    palette.buttonText: ink
+    palette.base: window.dark ? "#263b52" : "#f4f8fc"
+    palette.button: window.dark ? "#39516e" : "#dce8f5"
+    palette.highlight: "#3976ed"
+    palette.highlightedText: "#ffffff"
+    palette.mid: window.dark ? "#7893ae" : "#738ba3"
     property bool showSettings: true
     property int selectedRow: -1
     readonly property string symbolFont: "Segoe UI Symbol"
@@ -37,7 +46,7 @@ Window {
         x: 24; y: 13; width: parent.width-48; height: 48
         Row { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; spacing: 10
             Rectangle { width: 35; height: 35; radius: 12; gradient: Gradient { GradientStop {position:0;color:"#9fe7fb"} GradientStop {position:1;color:"#738bff"} }
-                Text { text: "◈"; anchors.centerIn: parent; font.pixelSize: 25; color: "white" }
+                LucideIcon { name: "diamond"; light: true; anchors.centerIn: parent; width: 24; height: 24 }
             }
             Column { anchors.verticalCenter: parent.verticalCenter; spacing: 1
                 Text { text: "WebP Studio"; color: ink; font.pixelSize: 15; font.weight: Font.DemiBold }
@@ -46,9 +55,9 @@ Window {
         }
         MouseArea { anchors { left: parent.left; right: controls.left; top: parent.top; bottom: parent.bottom } onPressed: window.startSystemMove(); onDoubleClicked: window.visibility===Window.Maximized?window.showNormal():window.showMaximized() }
         Row { id: controls; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-            Repeater { model: ["−", "□", "×"]
+            Repeater { model: ["minus", "square", "x"]
                 delegate: Rectangle { required property int index; required property string modelData; width: 34; height: 30; radius: 11; color: buttonArea.containsMouse ? (index===2 ? "#f36f7b" : (window.dark ?"#466079":"#e8ffffff")) : "#20ffffff";
-                    Text { text: modelData; anchors.centerIn: parent; color: buttonArea.containsMouse&&index===2 ? "white":ink; font.pixelSize: index===2?18:16 }
+                    LucideIcon { name: modelData; light: window.dark || (buttonArea.containsMouse && index===2); anchors.centerIn: parent; width: 16; height: 16 }
                     MouseArea { id: buttonArea; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if(index===0)window.showMinimized(); else if(index===1)window.visibility===Window.Maximized?window.showNormal():window.showMaximized(); else window.close(); } }
                 }
             }
@@ -64,8 +73,8 @@ Window {
             Text { text: "Make every pixel count."; font.pixelSize: 29; font.weight: Font.DemiBold; color: ink; font.letterSpacing: -.7 }
             Text { text: "Beautifully small. Immaculately preserved."; font.pixelSize: 13; color: muted }
         }
-        GlassButton { text: window.dark ?"Light appearance":"Dark appearance"; symbol: window.dark ? "☼" : "☾"; dark: window.dark; onClicked: converter.dark=!window.dark }
-        GlassButton { text: showSettings?"Hide inspector":"Show inspector"; symbol: "⚙"; dark: window.dark; onClicked: showSettings=!showSettings }
+        GlassButton { text: window.dark ?"Light appearance":"Dark appearance"; symbol: window.dark ? "sun" : "moon"; dark: window.dark; onClicked: converter.dark=!window.dark }
+        GlassButton { text: showSettings?"Hide inspector":"Show inspector"; symbol: "settings"; dark: window.dark; onClicked: showSettings=!showSettings }
     }
 
     RowLayout {
@@ -77,7 +86,7 @@ Window {
                 Behavior on Layout.preferredHeight { NumberAnimation { duration: 210 } }
                 Column { anchors.centerIn: parent; spacing: 8
                     Rectangle { anchors.horizontalCenter: parent.horizontalCenter; width: 48; height: 48; radius: 18; color: window.dark ?"#4a8cc7":"#dceaff"; border.color: "#b5ffffff"
-                        Text { anchors.centerIn: parent; text: "⇧"; font.pixelSize: 29; color: window.dark ?"white":"#4277c9" }
+                        LucideIcon { anchors.centerIn: parent; name: "upload"; light: window.dark; width: 26; height: 26 }
                     }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: "Drop images here, or browse"; font.pixelSize: converter.count===0?18:15; font.weight: Font.DemiBold; color: ink }
                     Text { anchors.horizontalCenter: parent.horizontalCenter; text: "PNG · JPEG · BMP · TIFF · static GIF   /   entire folders"; font.pixelSize: 11; color: muted }
@@ -93,15 +102,15 @@ Window {
                             Text { id: countLabel; anchors.centerIn: parent; text: converter.count+" files"; color: ink; font.pixelSize: 11; font.weight: Font.DemiBold }
                         }
                         Item { Layout.fillWidth: true }
-                        GlassButton { text: "Add files"; symbol: "+"; dark: window.dark; enabledButton: !converter.busy; onClicked: fileDialog.open() }
-                        GlassButton { text: "Add folder"; symbol: "⌑"; dark: window.dark; enabledButton: !converter.busy; onClicked: folderDialog.open() }
-                        GlassButton { text: "Clear"; dark: window.dark; enabledButton: !converter.busy&&converter.count>0; onClicked: converter.clear() }
+                        GlassButton { text: "Add files"; symbol: "plus"; dark: window.dark; enabledButton: !converter.busy; onClicked: fileDialog.open() }
+                        GlassButton { text: "Add folder"; symbol: "folder"; dark: window.dark; enabledButton: !converter.busy; onClicked: folderDialog.open() }
+                        GlassButton { text: "Clear"; symbol: "trash"; dark: window.dark; enabledButton: !converter.busy&&converter.count>0; onClicked: converter.clear() }
                     }
                     Rectangle { Layout.fillWidth: true; height: 1; color: window.dark ?"#43ffffff":"#8ac3d7e9" }
-                    ListView { id: files; Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 8; model: converter
+                    ListView { id: files; add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 } } displaced: Transition { NumberAnimation { properties: "x,y"; duration: 160; easing.type: Easing.OutCubic } } Layout.fillWidth: true; Layout.fillHeight: true; clip: true; spacing: 8; model: converter
                         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
                         delegate: Rectangle { id: item; required property int index; required property string fileName; required property url thumbnail; required property string inputSize; required property string outputSize; required property string fileStatus; required property string dimensions; required property string fileError;
-                            width: files.width-8; height: 74; radius: 16; color: window.dark ?"#31526a77":"#aaffffff"; border.width: 1; border.color: window.dark ?"#28ffffff":"#e1ffffff"
+                            width: files.width-8; height: 74; radius: 16; color: window.dark ?"#99526a77":"#aaffffff"; border.width: 1; border.color: window.dark ?"#28ffffff":"#e1ffffff"
                             RowLayout { anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 12; spacing: 12
                                 Rectangle { width: 55; height: 55; radius: 11; color: window.dark ?"#2a4158":"#dfebf7"; clip:true; Image { anchors.fill: parent; source: item.thumbnail; fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 100; sourceSize.height: 100 } }
                                 ColumnLayout { Layout.fillWidth: true; spacing: 4
@@ -109,14 +118,14 @@ Window {
                                     Text { text: item.dimensions+"  ·  "+item.inputSize+(item.outputSize!=="—"?"  →  "+item.outputSize:""); font.pixelSize: 11; color: muted }
                                 }
                                 Column { spacing: 3; Layout.alignment: Qt.AlignVCenter
-                                    Text { text: item.fileStatus; color: item.fileStatus==="Failed"?"#db6574":item.fileStatus==="Converted"?"#38a891":muted; font.pixelSize: 11; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignRight; width: 85 }
+                                    Text { text: item.fileStatus; color: item.fileStatus==="Failed"?(window.dark?"#ff9da8":"#a32439"):item.fileStatus==="Converted"?(window.dark?"#83e3c9":"#176b59"):muted; font.pixelSize: 11; font.weight: Font.DemiBold; horizontalAlignment: Text.AlignRight; width: 85 }
                                     Text { text: item.fileError; visible: item.fileError!==""; color: muted; font.pixelSize: 9; elide: Text.ElideRight; width: 85; horizontalAlignment: Text.AlignRight }
                                 }
-                                GlassButton { text: "×"; dark: window.dark; enabledButton: !converter.busy; implicitWidth: 30; implicitHeight: 31; onClicked: converter.removeAt(item.index) }
+                                GlassButton { text: ""; symbol: "x"; dark: window.dark; enabledButton: !converter.busy; implicitWidth: 30; implicitHeight: 31; onClicked: converter.removeAt(item.index) }
                             }
                         }
                         Column { anchors.centerIn: parent; visible: files.count===0; spacing: 7
-                            Text { text: "✧"; font.pixelSize: 33; color: muted; anchors.horizontalCenter: parent.horizontalCenter }
+                            LucideIcon { name: "image"; light: window.dark; width: 34; height: 34; anchors.horizontalCenter: parent.horizontalCenter }
                             Text { text: "Your workspace is ready"; color: ink; font.pixelSize: 16; font.weight: Font.DemiBold; anchors.horizontalCenter: parent.horizontalCenter }
                             Text { text: "Selected images will appear here with previews and file sizes."; color: muted; font.pixelSize: 12; anchors.horizontalCenter: parent.horizontalCenter }
                         }
@@ -129,7 +138,7 @@ Window {
                 ScrollBar.vertical: ScrollBar {}
                 Column { id: inspector; width: parent.width; spacing: 17
                     Row { spacing: 9
-                        Text { text: "◉"; color: window.dark ?"#a9d8ff":"#477bd4"; font.pixelSize: 19 }
+                        LucideIcon { name: "settings"; light: window.dark }
                         Text { text: "Conversion inspector"; color: ink; font.pixelSize: 17; font.weight: Font.DemiBold }
                     }
                     Text { text: "ONE-CLICK PRESETS"; font.pixelSize: 10; font.letterSpacing: 1.6; font.weight: Font.Bold; color: muted }
@@ -182,13 +191,14 @@ Window {
                             Switch { checked: converter[modelData.key]; onToggled: converter[modelData.key]=checked; scale:.76; Layout.preferredWidth:48 }
                         }
                     }
-                    Text { text: "DESTINATION"; font.pixelSize: 10; font.letterSpacing: 1.6; font.weight: Font.Bold; color: muted }
+                    Text { text: "OUTPUT FOLDER"; font.pixelSize: 10; font.letterSpacing: 1.6; font.weight: Font.Bold; color: muted }
                     Rectangle {width:parent.width;height:47;radius:13;color:window.dark ?"#30506b":"#bbffffff";border.color:"#66ffffff"
                         RowLayout {anchors.fill:parent;anchors.leftMargin:11;anchors.rightMargin:7
                             Text {text:converter.outputFolder===""?"Alongside original images":converter.outputFolder;Layout.fillWidth:true;elide:Text.ElideMiddle;color:ink;font.pixelSize:11}
-                            GlassButton {text:"Choose";dark:window.dark;implicitHeight:32;onClicked:outputDialog.open()}
+                            GlassButton {text:"Choose";symbol:"folder";dark:window.dark;implicitHeight:32;enabledButton:!converter.busy;onClicked:outputDialog.open()}
                         }
                     }
+                    GlassButton { text: "Use source folders"; symbol: "folder"; dark: window.dark; enabledButton: !converter.busy && converter.outputFolder!==""; onClicked: converter.outputFolder="" }
                     Text { text: "Pixel Perfect verifies decoded RGBA values against the prepared image before writing your WebP."; color: muted; font.pixelSize: 11; width: parent.width; wrapMode: Text.Wrap }
                 }
             }
@@ -199,8 +209,9 @@ Window {
             Rectangle { width: 8;height:8;radius:4;color:converter.busy?"#e1ad60":"#54c7ae" }
             Text { text: converter.summary; color: ink; font.pixelSize: 11; Layout.fillWidth: true; elide: Text.ElideRight }
             Text { text: converter.busy ? Math.round(converter.progress*100)+"%" : "LIBWEBP 1.6"; color: muted; font.pixelSize: 10; font.weight: Font.DemiBold }
-            GlassButton { text:"Open output"; symbol:"↗"; dark:window.dark; implicitHeight:38; onClicked:converter.revealOutput() }
-            GlassButton { text:converter.busy?"Cancel":"Convert to WebP"; symbol:converter.busy?"■":"✦"; primary:true; dark:window.dark; enabledButton:converter.busy||converter.count>0; implicitHeight:38; onClicked:converter.busy?converter.cancel():converter.convertAll() }
+            GlassButton { text:"Output folder"; symbol:"folder"; dark:window.dark; implicitHeight:38; enabledButton:!converter.busy; onClicked:outputDialog.open() }
+            GlassButton { text:"Open output"; symbol:"external"; dark:window.dark; implicitHeight:38; onClicked:converter.revealOutput() }
+            GlassButton { text:converter.busy?"Cancel":"Convert to WebP"; symbol:converter.busy?"stop":"zap"; primary:true; dark:window.dark; enabledButton:converter.busy||converter.count>0; implicitHeight:38; onClicked:converter.busy?converter.cancel():converter.convertAll() }
         }
         Rectangle { anchors {left:parent.left;bottom:parent.bottom;right:parent.right} height: 3; radius: 2; visible:converter.busy; color:"#20ffffff"
             Rectangle {width:parent.width*converter.progress;height:3;radius:2;color:"#4a83f4";Behavior on width {NumberAnimation{duration:170}}}

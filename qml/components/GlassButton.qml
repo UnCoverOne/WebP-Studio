@@ -18,9 +18,12 @@ Rectangle {
     border.width: 1
     Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12; topMargin: 1 } height: 1; color: "#80ffffff" }
     Row { anchors.centerIn: parent; spacing: 9
-        Text { visible: symbol.length>0; text: root.symbol; color: root.primary ? "white" : root.dark ? "#f0f8ff" : "#274768"; font.pixelSize: 17; anchors.verticalCenter: parent.verticalCenter }
+        LucideIcon { visible: root.symbol.length>0; name: root.symbol; light: root.primary || root.dark; anchors.verticalCenter: parent.verticalCenter }
         Text { id: caption; color: root.primary ? "#ffffff" : root.dark ? "#f1f8ff" : "#263d5a"; font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
     }
+    scale: area.pressed && enabledButton ? 0.97 : 1
+    Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+    Behavior on opacity { NumberAnimation { duration: 150 } }
     Behavior on color { ColorAnimation { duration: 155 } }
     MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: enabledButton ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if(enabledButton) root.clicked() }
 }

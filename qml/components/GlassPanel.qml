@@ -4,8 +4,9 @@ Rectangle {
     id: panel
     property bool subtle: false
     property bool dark: false
-    radius: 25
-    color: dark ? (subtle ? "#172b4555" : "#24435d77") : (subtle ? "#d8ffffff" : "#eeffffff")
+    radius: 22
+    color: dark ? (subtle ? "#a52b4555" : "#b824354d") : (subtle ? "#a8ffffff" : "#c9ffffff")
+    Behavior on color { ColorAnimation { duration: 180 } }
     border.width: 1
     border.color: dark ? "#50f7ffff" : "#eaffffff"
     // Geometry fallback remains visible on software renderers; shader adds GPU glints.
@@ -30,7 +31,7 @@ Rectangle {
         property vector2d panelSize: Qt.vector2d(width, height)
         property real darkMode: panel.dark ? 1.0 : 0.0
         fragmentShader: "qrc:/shaders/glass.frag.qsb"
-        opacity: .8
+        opacity: .35
         Timer { interval: 80; running: panel.visible; repeat: true; onTriggered: sheen.phase += .016 }
     }
     Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 22; rightMargin: 22; topMargin: 1 } height: 1; radius: 1; color: "#bbffffff" }

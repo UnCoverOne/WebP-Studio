@@ -8,9 +8,40 @@ qt_add_executable(WebPStudio WIN32 src/main.cpp src/converter.cpp src/converter.
 set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS "Main.qml")
 set_source_files_properties(qml/components/GlassPanel.qml PROPERTIES QT_RESOURCE_ALIAS "components/GlassPanel.qml")
 set_source_files_properties(qml/components/GlassButton.qml PROPERTIES QT_RESOURCE_ALIAS "components/GlassButton.qml")
+set_source_files_properties(qml/components/LucideIcon.qml PROPERTIES QT_RESOURCE_ALIAS "components/LucideIcon.qml")
 qt_add_qml_module(WebPStudio URI WebPStudio VERSION 1.0
-  QML_FILES qml/Main.qml qml/components/GlassPanel.qml qml/components/GlassButton.qml
+  QML_FILES qml/Main.qml qml/components/GlassPanel.qml qml/components/GlassButton.qml qml/components/LucideIcon.qml
   RESOURCES assets/mark.svg
+    assets/lucide/sun-light.svg
+    assets/lucide/sun-dark.svg
+    assets/lucide/moon-light.svg
+    assets/lucide/moon-dark.svg
+    assets/lucide/settings-light.svg
+    assets/lucide/settings-dark.svg
+    assets/lucide/plus-light.svg
+    assets/lucide/plus-dark.svg
+    assets/lucide/folder-light.svg
+    assets/lucide/folder-dark.svg
+    assets/lucide/upload-light.svg
+    assets/lucide/upload-dark.svg
+    assets/lucide/x-light.svg
+    assets/lucide/x-dark.svg
+    assets/lucide/minus-light.svg
+    assets/lucide/minus-dark.svg
+    assets/lucide/square-light.svg
+    assets/lucide/square-dark.svg
+    assets/lucide/image-light.svg
+    assets/lucide/image-dark.svg
+    assets/lucide/external-light.svg
+    assets/lucide/external-dark.svg
+    assets/lucide/zap-light.svg
+    assets/lucide/zap-dark.svg
+    assets/lucide/stop-light.svg
+    assets/lucide/stop-dark.svg
+    assets/lucide/trash-light.svg
+    assets/lucide/trash-dark.svg
+    assets/lucide/diamond-light.svg
+    assets/lucide/diamond-dark.svg
 )
 if(WIN32)
   set(ICON_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/icon.ico")

@@ -70,7 +70,7 @@ signals:
 private:
     QVector<ImageJob> m_jobs;
     bool m_busy=false, m_skipLarger=true, m_exactAlpha=true, m_recursive=true;
-    int m_quality=92, m_effort=6;
+    int m_quality=92, m_effort=9;
     double m_progress=0;
     QString m_mode="lossless", m_outputFolder, m_summary="Add images to get started";
     std::atomic_bool m_cancelled{false};

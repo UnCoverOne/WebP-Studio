@@ -91,7 +91,7 @@ Converter::Converter(QObject *parent):QAbstractListModel(parent) {
     m_outputFolder=settings.value("outputFolder").toString();
     m_mode=settings.value("mode","lossless").toString();
     m_quality=settings.value("quality",92).toInt();
-    m_effort=settings.value("effort",6).toInt();
+    m_effort=settings.value("effort",9).toInt();
     m_skipLarger=settings.value("skipLarger",true).toBool();
     m_exactAlpha=settings.value("exactAlpha",true).toBool();
     m_recursive=settings.value("recursive",true).toBool();
@@ -137,14 +137,14 @@ void Converter::removeAt(int row){if(m_busy||row<0||row>=m_jobs.size())return;be
 void Converter::clear(){if(m_busy||m_jobs.isEmpty())return;beginResetModel();m_jobs.clear();endResetModel();emit countChanged();m_progress=0;emit progressChanged();refreshSummary();}
 void Converter::setBusy(bool v){m_busy=v;emit busyChanged();}
 void Converter::applyResult(int row,qint64 bytes,const QString &status,const QString &error){if(row<0||row>=m_jobs.size())return;auto &j=m_jobs[row];j.outputBytes=bytes;j.status=status;j.error=error;emit dataChanged(index(row),index(row));m_progress=double(row+1)/m_jobs.size();emit progressChanged();refreshSummary();}
-void Converter::refreshSummary(){int done=0,skipped=0,failed=0; qint64 original=0,output=0;for(auto &j:m_jobs){if(j.status=="Converted"){++done;original+=j.inputBytes;output+=j.outputBytes;}if(j.status=="Skipped")++skipped;if(j.status=="Failed")++failed;}m_summary=m_jobs.isEmpty()?"Add images to get started":QString("%1 images  ·  %2 converted  ·  %3 skipped  ·  %4 errors").arg(m_jobs.size()).arg(done).arg(skipped).arg(failed);if(done)m_summary+=QString("  ·  %1 saved").arg(readableBytes(original-output));emit summaryChanged();}
+void Converter::refreshSummary(){int done=0,skipped=0,failed=0; qint64 original=0,output=0;for(auto &j:m_jobs){if(j.status=="Converted"){++done;original+=j.inputBytes;output+=j.outputBytes;}if(j.status=="Skipped")++skipped;if(j.status=="Failed")++failed;}m_summary=m_jobs.isEmpty()?"Add images to get started":QString("%1 images  ·  %2 converted  ·  %3 skipped  ·  %4 errors").arg(m_jobs.size()).arg(done).arg(skipped).arg(failed);if(done){const qint64 delta=original-output; m_summary+=QString("  ·  %1 %2").arg(readableBytes(qAbs(delta)),delta>=0?"saved":"larger");}emit summaryChanged();}
 void Converter::convertAll(){
     if(m_busy||m_jobs.isEmpty())return;
     m_cancelled=false;m_progress=0;emit progressChanged();setBusy(true);
     const auto jobs=m_jobs;const QString folder=m_outputFolder,mode=m_mode;const int quality=m_quality,effort=m_effort;const bool skip=m_skipLarger,exact=m_exactAlpha;
     m_worker.setFuture(QtConcurrent::run([this,jobs,folder,mode,quality,effort,skip,exact]{
         for(int i=0;i<jobs.size();++i){if(m_cancelled)break;const auto &job=jobs[i];
-            if(job.status=="Converted"||job.status=="Skipped") {QMetaObject::invokeMethod(this,[this,i,job]{applyResult(i,job.outputBytes,job.status,job.error);},Qt::BlockingQueuedConnection);continue;}
+            if(job.status=="Converted") {QMetaObject::invokeMethod(this,[this,i,job]{applyResult(i,job.outputBytes,job.status,job.error);},Qt::BlockingQueuedConnection);continue;}
             QString destDir=folder.isEmpty()?QFileInfo(job.source).absolutePath():folder;
             QDir().mkpath(destDir);
             QString dest=QDir(destDir).filePath(QFileInfo(job.source).completeBaseName()+".webp");

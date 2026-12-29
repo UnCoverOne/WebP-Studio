@@ -56,9 +56,12 @@ jobs:
           $env:QT_QPA_PLATFORM = 'offscreen'
           $env:QT_QUICK_BACKEND = 'software'
           Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
-          $env:QT_DEBUG_PLUGINS = '1'
-          $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -WorkingDirectory "$PWD" -Wait -PassThru
+          $env:QSG_RENDER_LOOP = 'basic'
+          $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -WorkingDirectory "$PWD" -PassThru
+          $exited = $process.WaitForExit(45000)
+          if (!$exited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
           if (Test-Path WebPStudio-smoke.log) { Get-Content WebPStudio-smoke.log }
+          if (!$exited) { throw "Offscreen GUI smoke test timed out after 45 seconds" }
           if ($process.ExitCode -ne 0) { throw "Offscreen GUI smoke test failed: $($process.ExitCode)" }
           if (!(Test-Path WebPStudio-preview.png)) { throw "UI screenshot missing" }
       - name: Upload startup diagnostics

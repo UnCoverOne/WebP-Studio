@@ -68,7 +68,8 @@ jobs:
           Get-ChildItem dist -Recurse | Select-Object -First 30 FullName
       - name: Package portable app
         shell: pwsh
-        run: Compress-Archive -Path dist/* -CompressionLevel Optimal -DestinationPath WebPStudio-Windows-x64.zip
+        run: |
+          Compress-Archive -Path dist/* -CompressionLevel Optimal -DestinationPath WebPStudio-Windows-x64.zip
           Write-Host ("Portable ZIP: {0:N1} MiB" -f ((Get-Item WebPStudio-Windows-x64.zip).Length / 1MB))
       - name: Upload Windows build
         uses: actions/upload-artifact@v4

@@ -22,19 +22,27 @@ GlassPanel {
             ColumnLayout {
                 width: Math.max(0, scroll.availableWidth - 8); spacing: 10
                 enabled: !root.backend.busy
-                SectionLabel { text: "Presets" }
-                RowLayout {
-                    Layout.fillWidth: true; spacing: 5
+                SectionLabel { text: "Lossless presets" }
+                GridLayout {
+                    Layout.fillWidth: true; columns: 2; columnSpacing: 5; rowSpacing: 5
                     Repeater {
-                        model: [{label:"Pixel perfect",key:"Pixel Perfect"},{label:"Web",key:"Web Optimised"},{label:"Smallest",key:"Smallest File"}]
+                        model: [
+                            {label:"Fast",key:"Fast",effort:2},
+                            {label:"Balanced",key:"Balanced",effort:5},
+                            {label:"Optimized",key:"Optimized",effort:7},
+                            {label:"Maximum",key:"Maximum compression",effort:9}
+                        ]
                         GlassButton {
                             required property var modelData
-                            text: modelData.label; hint: modelData.key
+                            text: modelData.label
+                            hint: modelData.key + " · effort " + modelData.effort + " / 9"
+                            selected: root.backend.mode === "lossless" && root.backend.effort === modelData.effort
                             Layout.fillWidth: true; Layout.minimumWidth: 0
                             onClicked: root.backend.preset(modelData.key)
                         }
                     }
                 }
+                GlassLabel { text: "Higher effort reduces file size, not lossless image quality."; color: Theme.muted; font.pixelSize: Theme.smallText; wrapMode: Text.Wrap; Layout.fillWidth: true }
                 SectionLabel { text: "Compression mode" }
                 RowLayout {
                     Layout.fillWidth: true; spacing: 5
@@ -48,6 +56,11 @@ GlassPanel {
                         }
                     }
                 }
+                RowLayout {
+                    Layout.fillWidth: true; visible: root.backend.mode !== "lossless"
+                    GlassButton { text: "Web optimized"; Layout.fillWidth: true; Layout.minimumWidth: 0; onClicked: root.backend.preset("Web Optimised") }
+                    GlassButton { text: "Smallest"; Layout.fillWidth: true; Layout.minimumWidth: 0; onClicked: root.backend.preset("Smallest File") }
+                }
                 GlassSlider { visible: root.backend.mode !== "lossless"; Layout.fillWidth: true; label: "Image quality"; suffix: "%"; value: root.backend.quality; onMoved: function(v) { root.backend.quality = Math.round(v) } }
                 GlassSlider { Layout.fillWidth: true; label: "Compression effort"; suffix: " / 9"; to: 9; value: root.backend.effort; onMoved: function(v) { root.backend.effort = Math.round(v) } }
                 GlassDivider { Layout.fillWidth: true }
@@ -57,6 +70,35 @@ GlassPanel {
                 GlassToggle { Layout.fillWidth: true; text: "Skip larger results"; description: "Not applied when removing backgrounds."; checked: root.backend.skipLarger; enabled: !root.backend.removeWhite; onToggled: root.backend.skipLarger = checked }
                 GlassToggle { Layout.fillWidth: true; text: "Exact transparent RGB"; description: "Preserve RGB values beneath transparency."; checked: root.backend.exactAlpha; onToggled: root.backend.exactAlpha = checked }
                 GlassToggle { Layout.fillWidth: true; text: "Include nested folders"; checked: root.backend.recursive; onToggled: root.backend.recursive = checked }
+                GlassDivider { Layout.fillWidth: true }
+                SectionLabel { text: "Performance" }
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 5
+                    Repeater {
+                        model: [{label:"Eco",key:"eco"},{label:"Balanced",key:"balanced"},{label:"Max",key:"maximum"}]
+                        GlassButton {
+                            required property var modelData
+                            text: modelData.label
+                            selected: root.backend.performanceMode === modelData.key
+                            Layout.fillWidth: true; Layout.minimumWidth: 0
+                            onClicked: root.backend.performanceMode = modelData.key
+                        }
+                    }
+                }
+                GlassLabel {
+                    text: root.backend.performanceMode === "eco" ? "Limit CPU and memory use to keep other apps responsive."
+                          : root.backend.performanceMode === "maximum" ? "Use more available resources for maximum batch throughput."
+                          : "Adapt concurrency to available CPU and memory."
+                    color: Theme.muted; font.pixelSize: Theme.smallText; Layout.fillWidth: true; wrapMode: Text.Wrap
+                }
+                GlassToggle {
+                    Layout.fillWidth: true
+                    text: "Verify lossless pixels"
+                    description: root.backend.verifyLossless ? "Independently decode and compare every lossless output before writing." : "Faster conversion; lossless pixel equality is not independently checked."
+                    checked: root.backend.verifyLossless
+                    enabled: root.backend.mode === "lossless"
+                    onToggled: root.backend.verifyLossless = checked
+                }
                 GlassDivider { Layout.fillWidth: true }
                 SectionLabel { text: "Output destination" }
                 RowLayout {

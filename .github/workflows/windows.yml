@@ -4,6 +4,11 @@ on:
     branches: [main, 'feature/**']
   pull_request:
   workflow_dispatch:
+    inputs:
+      compatibility:
+        description: Include legacy software OpenGL rasterizer
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -38,12 +43,10 @@ jobs:
       - name: Test native codec
         shell: pwsh
         run: ctest --test-dir build -C Release --output-on-failure
-      - name: Deploy Qt runtime
+      - name: Deploy lean Qt runtime
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force dist | Out-Null
-          Copy-Item build/Release/WebPStudio.exe dist/WebPStudio.exe
-          windeployqt --release --qmldir qml --dir dist dist/WebPStudio.exe
+          ./packaging/deploy-windows.ps1 -Compatibility:('${{ inputs.compatibility }}' -eq 'true')
       - name: Render UI smoke-test screenshot
         shell: pwsh
         run: |
@@ -65,10 +68,28 @@ jobs:
           Get-ChildItem dist -Recurse | Select-Object -First 30 FullName
       - name: Package portable app
         shell: pwsh
-        run: Compress-Archive -Path dist/* -DestinationPath WebPStudio-Windows-x64.zip
+        run: Compress-Archive -Path dist/* -CompressionLevel Optimal -DestinationPath WebPStudio-Windows-x64.zip
+          Write-Host ("Portable ZIP: {0:N1} MiB" -f ((Get-Item WebPStudio-Windows-x64.zip).Length / 1MB))
       - name: Upload Windows build
         uses: actions/upload-artifact@v4
         with:
           name: WebPStudio-Windows-x64
           path: WebPStudio-Windows-x64.zip
+          if-no-files-found: error
+      - name: Package compressed Windows installer
+        shell: pwsh
+        run: |
+          $iscc = Join-Path "${env:ProgramFiles(x86)}" 'Inno Setup 6/ISCC.exe'
+          if (!(Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+          & $iscc packaging/WebPStudio.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer packaging failed' }
+          Write-Host ("Installer: {0:N1} MiB" -f ((Get-Item WebPStudio-Setup-x64.exe).Length / 1MB))
+      - name: Upload Windows installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebPStudio-Setup-x64
+          path: WebPStudio-Setup-x64.exe
           if-no-files-found: error

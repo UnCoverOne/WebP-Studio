@@ -6,6 +6,8 @@
 #include <QFutureWatcher>
 #include <QPointer>
 #include <atomic>
+#include <mutex>
+#include <QTimer>
 
 struct ImageJob {
     QString source;
@@ -29,6 +31,8 @@ class Converter : public QAbstractListModel {
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY settingsChanged)
     Q_PROPERTY(int quality READ quality WRITE setQuality NOTIFY settingsChanged)
     Q_PROPERTY(int effort READ effort WRITE setEffort NOTIFY settingsChanged)
+    Q_PROPERTY(QString performanceMode READ performanceMode WRITE setPerformanceMode NOTIFY settingsChanged)
+    Q_PROPERTY(bool verifyLossless READ verifyLossless WRITE setVerifyLossless NOTIFY settingsChanged)
     Q_PROPERTY(bool skipLarger READ skipLarger WRITE setSkipLarger NOTIFY settingsChanged)
     Q_PROPERTY(bool exactAlpha READ exactAlpha WRITE setExactAlpha NOTIFY settingsChanged)
     Q_PROPERTY(bool recursive READ recursive WRITE setRecursive NOTIFY settingsChanged)
@@ -50,6 +54,8 @@ public:
     QString mode() const { return m_mode; }
     int quality() const { return m_quality; }
     int effort() const { return m_effort; }
+    QString performanceMode() const { return m_performanceMode; }
+    bool verifyLossless() const { return m_verifyLossless; }
     bool skipLarger() const { return m_skipLarger; }
     bool exactAlpha() const { return m_exactAlpha; }
     bool recursive() const { return m_recursive; }
@@ -64,6 +70,8 @@ public:
     void setMode(const QString &mode);
     void setQuality(int value);
     void setEffort(int value);
+    void setPerformanceMode(const QString &value);
+    void setVerifyLossless(bool value);
     void setSkipLarger(bool value);
     void setExactAlpha(bool value);
     void setRecursive(bool value);
@@ -86,7 +94,9 @@ private:
     int m_done=0, m_skipped=0, m_failed=0, m_processed=0;
     qint64 m_convertedInput=0, m_convertedOutput=0;
     int m_whiteTolerance=20;
-    int m_quality=92, m_effort=9;
+    int m_quality=92, m_effort=5;
+    bool m_verifyLossless=true;
+    QString m_performanceMode="balanced";
     double m_progress=0;
     QString m_mode="lossless", m_outputFolder, m_summary="Add images to get started";
     std::atomic_bool m_cancelled{false};
@@ -95,5 +105,9 @@ private:
     void setBusy(bool busy);
     void refreshSummary();
     void trackJob(const ImageJob &job, int direction);
-    void applyResult(int row, qint64 outputBytes, const QString &status, const QString &error);
+    struct ConversionResult { int row; qint64 outputBytes; QString status; QString error; };
+    std::mutex m_resultsMutex;
+    QVector<ConversionResult> m_pendingResults;
+    QTimer m_resultTimer;
+    void flushResults();
 };

@@ -1,12 +1,15 @@
 import QtQuick
-Image {
+Item {
+    id: root
     property string name: ""
     property bool light: true
-    source: name.length ? "qrc:/qt/qml/WebPStudio/assets/lucide/"+name+(light?"-light":"-dark")+".svg" : ""
-    sourceSize.width: 48
-    sourceSize.height: 48
-    implicitWidth: 18; implicitHeight: 18
-    width: 18; height: 18
-    fillMode: Image.PreserveAspectFit
-    smooth: true
+    implicitWidth: 18
+    implicitHeight: 18
+    Image {
+        anchors.fill: parent
+        source: root.name.length ? "qrc:/qt/qml/WebPStudio/assets/lucide/"+root.name+(root.light?"-light":"-dark")+".svg" : ""
+        sourceSize: Qt.size(48,48)
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+    }
 }

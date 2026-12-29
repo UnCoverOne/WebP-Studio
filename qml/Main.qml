@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Controls as Controls
 import QtQuick.Layouts
-import QtQuick.Dialogs
+import QtQuick.Dialogs as NativeDialogs
 import QtQuick.Window
 import WebPStudio
 import "components"
@@ -61,12 +62,12 @@ ApplicationWindow {
             SettingsPane{backend:converter;Layout.fillWidth:true;Layout.fillHeight:true}
         }
     }
-    Dialog {
+    Controls.Dialog {
         id:appSettings;title:"Application settings";modal:true;anchors.centerIn:Overlay.overlay
         width:Math.min(380,window.width-24);padding:16
         background:GlassPanel{}
         contentItem:AppSettings{backend:converter}
-        standardButtons:Dialog.Close
+        standardButtons:Controls.Dialog.Close
     }
     PreviewDialog{id:preview;backend:converter}
     // Native resize handling preserves DPI-aware window operations.
@@ -89,9 +90,9 @@ ApplicationWindow {
             onPressed: window.startSystemResize(modelData.edge)
         }
     }
-    FileDialog { id:fileDialog; title:"Add images"; fileMode:FileDialog.OpenFiles; nameFilters:["Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.gif)","All files (*)"]; onAccepted:converter.addUrls(selectedFiles) }
-    FolderDialog { id:folderDialog; title:"Add image folder"; onAccepted:converter.addUrls([selectedFolder]) }
-    FolderDialog { id:outputDialog; title:"Choose output folder"; onAccepted:converter.outputFolder=selectedFolder.toLocalFile() }
+    NativeDialogs.FileDialog { id:fileDialog; title:"Add images"; fileMode:NativeDialogs.FileDialog.OpenFiles; nameFilters:["Images (*.png *.jpg *.jpeg *.bmp *.tif *.tiff *.gif)","All files (*)"]; onAccepted:converter.addUrls(selectedFiles) }
+    NativeDialogs.FolderDialog { id:folderDialog; title:"Add image folder"; onAccepted:converter.addUrls([selectedFolder]) }
+    NativeDialogs.FolderDialog { id:outputDialog; title:"Choose output folder"; onAccepted:converter.outputFolder=selectedFolder.toLocalFile() }
     Shortcut { sequence: StandardKey.Open; enabled: !converter.busy; onActivated: fileDialog.open() }
     Shortcut { sequence: "Ctrl+Return"; enabled: !converter.busy && converter.count>0; onActivated: status.runAction() }
     Shortcut { sequence: "Ctrl+,"; onActivated: appSettings.open() }

@@ -2,6 +2,12 @@
 
 A fully redesigned **Qt Quick / QML** Windows image converter, powered by **native libwebp 1.6.0**. No PowerShell or external encoder process is launched.
 
+## Download for Windows
+
+[**Windows x64 installer (.exe)**](https://github.com/UnCoverOne/WebP-Studio/releases/latest/download/WebPStudio-Setup-x64.exe) · [**Windows x64 portable (.zip)**](https://github.com/UnCoverOne/WebP-Studio/releases/latest/download/WebPStudio-Windows-x64.zip)
+
+These links follow the newest successfully built main-branch release. Extract the entire portable ZIP before launching WebPStudio.exe. If the first release has not been published yet, see the [Windows build history](https://github.com/UnCoverOne/WebP-Studio/actions/workflows/windows.yml?query=branch%3Amain) or the [previous successful portable build](https://github.com/UnCoverOne/WebP-Studio/actions/runs/52532604424/artifacts/18149099315) (GitHub Actions artifacts may expire).
+
 ## Features
 
 - Responsive frameless application shell with dark liquid-glass-inspired materials by default, alternative light theme, resizable inspector, consistent keyboard-accessible controls and a centralized theme.
@@ -43,7 +49,7 @@ Native `libwebp.lib` is taken from the user-supplied Google libwebp 1.6.0 Window
 - `qml/components/`: reusable glass controls, window chrome, queue, conversion inspector and status bar. Components consume the same theme and the feature panes receive the converter model through an explicit backend property.
 - `src/converter.cpp`: local image discovery and encoding. The native libwebp codec is retained; the resource-aware scheduler, scanline background removal, direct output buffer and batched result delivery reduce avoidable work.
 
-The inspector stacks below the queue on narrow windows. Ctrl+O opens files, Ctrl+Enter converts, and Ctrl+, toggles the inspector. Existing persisted appearance preferences are respected.
+The inspector opens in a drawer on narrow or short windows. Ctrl+O opens files, Ctrl+Enter converts, and Ctrl+, opens application settings. Existing persisted appearance preferences are respected.
 
 ## Performance and distribution
 
@@ -56,7 +62,7 @@ Performance profiles are independent of compression effort:
 
 Memory estimates account for dimensions, encoding mode/effort, verification and background removal. Admission checks available memory as workers finish; smaller images can proceed when a large image will not fit alongside them. One oversized job may run alone so the batch does not deadlock. Estimates and ceilings govern concurrency rather than strictly limiting process RAM; real codec allocations vary. libwebp internal threading is disabled for multi-worker batches. Cancellation stops new admissions; already-running images finish normally.
 
-The lean Windows package uses app-local VC runtime DLLs when available, retains the supported input format plugins and Qt Quick Basic controls, and omits alternative styles, developer tooling, translations and the legacy software OpenGL rasterizer. The regular D3D renderer remains available; users requiring the legacy rasterizer can dispatch the Windows build with the compatibility option or pass `-Compatibility` to the deployment script. For Qt Quick's separate CPU renderer, launch with `QT_QUICK_BACKEND=software` (glass shader highlights are unavailable in that mode). The portable ZIP and Inno Setup installer contain the same application runtime. Build logs display package sizes; actual performance and package savings are not guaranteed without measurements.
+The lean Windows package uses app-local VC runtime DLLs when available, retains the supported input format plugins and Qt Quick Basic controls, and retains the QML dependencies selected by Qt while omitting developer tooling, translations and the legacy software OpenGL rasterizer. The regular D3D renderer remains available; users requiring the legacy rasterizer can dispatch the Windows build with the compatibility option or pass `-Compatibility` to the deployment script. For Qt Quick's separate CPU renderer, launch with `QT_QUICK_BACKEND=software` (glass shader highlights are unavailable in that mode). The portable ZIP and Inno Setup installer contain the same application runtime. Build logs display package sizes; actual performance and package savings are not guaranteed without measurements.
 
 
 ## Workspace overhaul

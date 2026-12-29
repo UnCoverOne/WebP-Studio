@@ -11,6 +11,9 @@ on:
         default: false
 permissions:
   contents: read
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   windows:
     runs-on: windows-2022
@@ -52,9 +55,19 @@ jobs:
         run: |
           $env:QT_QPA_PLATFORM = 'offscreen'
           $env:QT_QUICK_BACKEND = 'software'
-          $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -Wait -PassThru
+          Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
+          $env:QT_DEBUG_PLUGINS = '1'
+          $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -WorkingDirectory "$PWD" -Wait -PassThru
+          if (Test-Path WebPStudio-smoke.log) { Get-Content WebPStudio-smoke.log }
           if ($process.ExitCode -ne 0) { throw "Offscreen GUI smoke test failed: $($process.ExitCode)" }
           if (!(Test-Path WebPStudio-preview.png)) { throw "UI screenshot missing" }
+      - name: Upload startup diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: WebPStudio-startup-log
+          path: WebPStudio-smoke.log
+          if-no-files-found: ignore
       - name: Upload UI screenshot
         uses: actions/upload-artifact@v4
         with:
@@ -94,3 +107,35 @@ jobs:
           name: WebPStudio-Setup-x64
           path: WebPStudio-Setup-x64.exe
           if-no-files-found: error
+  publish:
+    needs: windows
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && inputs.compatibility != true
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified portable build
+        uses: actions/download-artifact@v4
+        with:
+          name: WebPStudio-Windows-x64
+          path: release
+      - name: Download verified installer
+        uses: actions/download-artifact@v4
+        with:
+          name: WebPStudio-Setup-x64
+          path: release
+      - name: Publish latest successful Windows build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="windows-build-${GITHUB_RUN_NUMBER}"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Successful release $tag already exists; keeping published assets."
+            exit 0
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --latest --title "WebP Studio Windows build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated Windows x64 build from ${GITHUB_SHA}. The native codec test and packaged startup smoke test passed." \
+            "release/WebPStudio-Windows-x64.zip" "release/WebPStudio-Setup-x64.exe"

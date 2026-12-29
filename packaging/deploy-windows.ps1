@@ -27,14 +27,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Qt deployment failed' }
 if ($crt) { Copy-Item "$crt/*.dll" $dist -Force }
 else { Write-Warning 'App-local VC CRT not found; retained standard Qt compiler runtime deployment.' }
 
-# The app explicitly selects Qt Quick Controls Basic. Keep Basic and shared
-# implementation modules; omit alternative visual styles and developer tooling.
-$controls = Join-Path $dist 'qml/QtQuick/Controls'
-foreach ($style in @('Fusion','Imagine','Material','Universal','Windows','FluentWinUI3','macOS','iOS')) {
-    $path = Join-Path $controls $style
-    if (Test-Path $path) { Remove-Item $path -Recurse -Force }
-    # The corresponding style-specific libraries are not used by Basic.
-}
+# Retain the QML modules selected by windeployqt. Qt Quick Dialogs can depend on
+# shared style-specific imports even when the main controls use Basic.
 if (Test-Path "$dist/qmltooling") { Remove-Item "$dist/qmltooling" -Recurse -Force }
 
 # Preserve every advertised input codec and SVG icons. BMP and PNG are built

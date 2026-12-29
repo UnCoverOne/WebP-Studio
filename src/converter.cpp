@@ -12,6 +12,10 @@
 #include <QFuture>
 #include <QtConcurrent/QtConcurrentRun>
 #include <QSet>
+#include <QMap>
+#include <QDateTime>
+#include <QProcess>
+#include <functional>
 #include <algorithm>
 #include <thread>
 #include <mutex>
@@ -112,7 +116,8 @@ void removeWhiteBackground(QImage &image, int tolerance) {
     for(int x=0;x<w;++x){flood(x,0);if(h>1)flood(x,h-1);}
     for(int y=1;y<h-1;++y){flood(0,y);if(w>1)flood(w-1,y);}
 }
-Encoded encode(const QString &source, const QString &mode, int quality, int effort, bool exactAlpha, bool removeWhite, int whiteTolerance, bool verify, bool internalThreads, qint64 verifyBelow) {
+Encoded encode(const QString &source, const QString &mode, int quality, int effort, bool exactAlpha, bool removeWhite, int whiteTolerance, bool verify, bool internalThreads, qint64 verifyBelow, const std::function<void(const QString&)> &stage) {
+    stage("Reading");
     QImageReader reader(source);
     reader.setAutoTransform(true);
     const QSize sourceSize=reader.size();
@@ -125,7 +130,7 @@ Encoded encode(const QString &source, const QString &mode, int quality, int effo
         return {{}, "16-bit/channel input is unsupported for pixel-perfect conversion"};
     image.convertTo(QImage::Format_RGBA8888);
     if(image.isNull()) return {{}, "Unable to allocate RGBA image"};
-    if(removeWhite) removeWhiteBackground(image,whiteTolerance);
+    if(removeWhite) {stage("Processing");removeWhiteBackground(image,whiteTolerance);}
     WebPConfig config;
     if (!WebPConfigInit(&config)) return {{}, "libwebp ABI mismatch"};
     if (mode == "lossless") {
@@ -153,12 +158,14 @@ Encoded encode(const QString &source, const QString &mode, int quality, int effo
     QByteArray result;
     picture.writer=appendEncoded;
     picture.custom_ptr=&result;
+    stage("Encoding");
     const bool success=WebPEncode(&config,&picture);
     const int code=static_cast<int>(picture.error_code);
     WebPPictureFree(&picture);
     if (!success) return {{}, QString("WebP encoding failed (%1)").arg(code)};
     // For true lossless encoding verify every stored RGBA byte with libwebp's independent decoder.
     if (mode=="lossless" && verify && (verifyBelow<0 || result.size()<verifyBelow)) {
+        stage("Verifying");
         int width=0, height=0;
         uint8_t *decoded=WebPDecodeRGBA(reinterpret_cast<const uint8_t*>(result.constData()),static_cast<size_t>(result.size()),&width,&height);
         if (!decoded || width!=image.width() || height!=image.height()) {
@@ -181,7 +188,27 @@ Encoded encode(const QString &source, const QString &mode, int quality, int effo
     return {result,{}};
 }
 }
+void QueueProxy::configure(const QString &query,const QString &status,int role,bool descending){
+    m_query=query.trimmed();m_status=status;
+    setSortRole(role);sort(0,descending?Qt::DescendingOrder:Qt::AscendingOrder);
+    invalidateFilter();
+}
+bool QueueProxy::filterAcceptsRow(int row,const QModelIndex &parent) const{
+    auto idx=sourceModel()->index(row,0,parent);
+    const QString status=idx.data(Converter::StatusRole).toString();
+    return (m_status.isEmpty()||status==m_status) &&
+        (m_query.isEmpty()||idx.data(Converter::PathRole).toString().contains(m_query,Qt::CaseInsensitive));
+}
+static bool activeStatus(const QString &s){
+    return s=="Reading"||s=="Processing"||s=="Encoding"||s=="Verifying"||s=="Writing";
+}
 Converter::Converter(QObject *parent):QAbstractListModel(parent) {
+    m_proxy.setSourceModel(this);m_proxy.setDynamicSortFilter(true);m_proxy.setSortCaseSensitivity(Qt::CaseInsensitive);
+    connect(&m_proxy,&QAbstractItemModel::rowsInserted,this,&Converter::viewChanged);
+    connect(&m_proxy,&QAbstractItemModel::rowsRemoved,this,&Converter::viewChanged);
+    connect(&m_proxy,&QAbstractItemModel::modelReset,this,&Converter::viewChanged);
+    connect(&m_proxy,&QAbstractItemModel::layoutChanged,this,&Converter::viewChanged);
+    m_proxy.configure("","",NameRole,false);
     QSettings settings("WebP Studio","WebP Studio");
     m_outputFolder=settings.value("outputFolder").toString();
     m_mode=settings.value("mode","lossless").toString();
@@ -199,7 +226,11 @@ Converter::Converter(QObject *parent):QAbstractListModel(parent) {
     m_whiteTolerance=std::clamp(settings.value("whiteTolerance",20).toInt(),0,100);
     m_recursive=settings.value("recursive",true).toBool();
     connect(&m_worker,&QFutureWatcher<void>::finished,this,[this]{
-        m_resultTimer.stop();flushResults();setBusy(false);
+        m_resultTimer.stop();flushResults();
+        for(int i=0;i<m_jobs.size();++i) if(m_jobs[i].status=="Waiting"){
+            m_jobs[i].status="Cancelled";++m_batchCancelled;emit dataChanged(index(i),index(i),{StatusRole});
+        }
+        m_batchFinished=true;emit progressChanged();refreshSummary();setBusy(false);
         emit notice(m_cancelled?"Conversion stopped":"Conversion finished");
     });
     connect(&m_importWorker,&QFutureWatcher<QVector<ImageJob>>::finished,this,[this]{
@@ -208,6 +239,7 @@ Converter::Converter(QObject *parent):QAbstractListModel(parent) {
             const int first=m_jobs.size();
             beginInsertRows({},first,first+jobs.size()-1);
             m_jobs.append(jobs);
+            for(const auto &job:jobs)m_queueBytes+=job.inputBytes;
             endInsertRows();
             emit countChanged();
             refreshSummary();
@@ -226,9 +258,13 @@ QVariant Converter::data(const QModelIndex &index,int role) const {
     switch(role){case NameRole:return j.name;case PathRole:return j.source;case ThumbnailRole:return QUrl::fromLocalFile(j.source);
     case InputRole:return readableBytes(j.inputBytes);case OutputRole:return j.outputBytes?readableBytes(j.outputBytes):QString("—");
     case StatusRole:return j.status;case DimensionsRole:return QString("%1 × %2").arg(j.width).arg(j.height);
-    case ErrorRole:return j.error;default:return {};}
+    case ErrorRole:return j.error;case KeyRole:return j.canonical;case TargetRole:return j.target;
+    case InputBytesRole:return j.inputBytes;case OutputBytesRole:return j.outputBytes;
+    case SavingsRole:return j.status=="Converted"&&j.inputBytes?100.0*(j.inputBytes-j.outputBytes)/j.inputBytes:-100000.0;
+    case SavingsTextRole:return j.status=="Converted"&&j.inputBytes?QString::number(100.0*(j.inputBytes-j.outputBytes)/j.inputBytes,'f',1)+"%":"—";
+    default:return {};}
 }
-QHash<int,QByteArray> Converter::roleNames() const{return {{NameRole,"fileName"},{PathRole,"filePath"},{ThumbnailRole,"thumbnail"},{InputRole,"inputSize"},{OutputRole,"outputSize"},{StatusRole,"fileStatus"},{DimensionsRole,"dimensions"},{ErrorRole,"fileError"}};}
+QHash<int,QByteArray> Converter::roleNames() const{return {{NameRole,"fileName"},{PathRole,"filePath"},{ThumbnailRole,"thumbnail"},{InputRole,"inputSize"},{OutputRole,"outputSize"},{StatusRole,"fileStatus"},{DimensionsRole,"dimensions"},{ErrorRole,"fileError"},{KeyRole,"fileKey"},{TargetRole,"outputPath"},{InputBytesRole,"inputBytes"},{OutputBytesRole,"outputBytes"},{SavingsRole,"savings"},{SavingsTextRole,"savingText"}};}
 void Converter::setOutputFolder(const QString &v){if(m_outputFolder==v)return;m_outputFolder=v;QSettings("WebP Studio","WebP Studio").setValue("outputFolder",v);emit outputFolderChanged();}
 void Converter::setMode(const QString &v){if(v!="lossless"&&v!="near"&&v!="lossy")return;if(m_mode==v)return;m_mode=v;QSettings("WebP Studio","WebP Studio").setValue("mode",v);emit settingsChanged();}
 void Converter::setQuality(int v){v=std::clamp(v,0,100);if(m_quality==v)return;m_quality=v;QSettings("WebP Studio","WebP Studio").setValue("quality",m_quality);emit settingsChanged();}
@@ -254,7 +290,7 @@ void Converter::addFiles(const QStringList &paths){
     QSet<QString> existing;
     for(const auto &job:m_jobs) existing.insert(job.canonical);
     const bool recursive=m_recursive;
-    m_cancelled=false;
+    resetBatch();m_cancelled=false;
     m_importing=true;
     setBusy(true);
     m_importWorker.setFuture(QtConcurrent::run([this,paths,recursive,existing]() mutable {
@@ -294,7 +330,7 @@ void Converter::trackJob(const ImageJob &job,int direction){
 }
 void Converter::removeAt(int row){
     if(m_busy||row<0||row>=m_jobs.size())return;
-    trackJob(m_jobs[row],-1);
+    trackJob(m_jobs[row],-1);m_queueBytes-=m_jobs[row].inputBytes;
     beginRemoveRows({},row,row);m_jobs.removeAt(row);endRemoveRows();
     emit countChanged();refreshSummary();
 }
@@ -302,32 +338,87 @@ void Converter::clear(){
     if(m_busy||m_jobs.isEmpty())return;
     beginResetModel();m_jobs.clear();endResetModel();
     m_done=m_skipped=m_failed=m_processed=0;
-    m_convertedInput=m_convertedOutput=0;
+    m_convertedInput=m_convertedOutput=m_queueBytes=0;resetBatch();
     emit countChanged();m_progress=0;emit progressChanged();refreshSummary();
 }
 void Converter::setBusy(bool v){m_busy=v;emit busyChanged();}
+QVariantMap Converter::batch() const{
+    const int eta=m_busy && !m_importing && m_processed>=2 && m_batchClock.isValid()?int(std::min<qint64>(86400,m_batchClock.elapsed()*(m_batchTotal-m_processed)/m_processed/1000)):-1;
+    return {{"etaSeconds",eta},{"total",m_batchTotal},{"processed",m_processed},{"converted",m_batchDone},{"skipped",m_batchSkipped},{"failed",m_batchFailed},{"cancelled",m_batchCancelled},{"active",m_active},{"finished",m_batchFinished}};
+}
+void Converter::resetBatch(){
+    if(m_busy)return;m_batchTotal=m_processed=m_batchDone=m_batchSkipped=m_batchFailed=m_batchCancelled=m_active=0;
+    m_batchFinished=false;m_progress=0;emit progressChanged();
+}
+void Converter::configureView(const QString &query,const QString &status,const QString &sort,bool descending){
+    int role=NameRole;
+    if(sort=="original")role=InputBytesRole;else if(sort=="output")role=OutputBytesRole;else if(sort=="savings")role=SavingsRole;else if(sort=="status")role=StatusRole;
+    m_proxy.configure(query,status,role,descending);emit viewChanged();
+}
+QStringList Converter::visibleKeys() const{
+    QStringList keys;keys.reserve(m_proxy.rowCount());
+    for(int i=0;i<m_proxy.rowCount();++i)keys.append(m_proxy.index(i,0).data(KeyRole).toString());
+    return keys;
+}
+int Converter::rowForKey(const QString &key) const{
+    for(int i=0;i<m_jobs.size();++i)if(m_jobs[i].canonical==key)return i;return -1;
+}
+QVariantMap Converter::fileDetails(const QString &key) const{
+    const int row=rowForKey(key);if(row<0)return {};
+    const auto &j=m_jobs[row];
+    return {{"name",j.name},{"source",QUrl::fromLocalFile(j.source)},{"output",j.target.isEmpty()?QUrl():QUrl::fromLocalFile(j.target)},{"sourcePath",j.source},{"outputPath",j.target},{"inputSize",readableBytes(j.inputBytes)},{"outputSize",j.outputBytes?readableBytes(j.outputBytes):QString("—")},{"dimensions",QString("%1 × %2").arg(j.width).arg(j.height)},{"status",j.status},{"error",j.error}};
+}
+void Converter::openFile(const QString &key,bool output,bool reveal){
+    const int row=rowForKey(key);if(row<0)return;
+    const QString path=output?m_jobs[row].target:m_jobs[row].source;
+    if(path.isEmpty()||!QFileInfo::exists(path)){emit notice("File is no longer available");return;}
+    if(reveal){
+#if defined(Q_OS_WIN)
+        if(QProcess::startDetached("explorer.exe",{"/select,"+QDir::toNativeSeparators(path)}))return;
+#endif
+        QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+    }else QDesktopServices::openUrl(QUrl::fromLocalFile(path));
+}
+void Converter::removeSelected(const QStringList &keys){
+    if(m_busy||keys.isEmpty())return;
+    QSet<QString> selected(keys.begin(),keys.end());
+    // Rebuild once to avoid thousands of model insert/remove notifications.
+    beginResetModel();
+    QVector<ImageJob> retained;retained.reserve(m_jobs.size());
+    for(const auto &job:m_jobs){
+        if(selected.contains(job.canonical)){trackJob(job,-1);m_queueBytes-=job.inputBytes;}else retained.append(job);
+    }
+    m_jobs.swap(retained);endResetModel();resetBatch();emit countChanged();refreshSummary();
+}
+void Converter::publishStage(int row,const QString &stage){
+    const std::lock_guard<std::mutex> lock(m_resultsMutex);
+    m_pendingResults.append({row,0,stage,{}, {}, {},false});
+}
 void Converter::flushResults(){
     QVector<ConversionResult> results;
     { const std::lock_guard<std::mutex> lock(m_resultsMutex); results.swap(m_pendingResults); }
     if(results.isEmpty())return;
-    std::sort(results.begin(),results.end(),[](const auto &a,const auto &b){return a.row<b.row;});
+    QMap<int,ConversionResult> latest;
+    for(const auto &result:results)latest.insert(result.row,result);
     int first=-1,last=-1,processed=0;
-    for(const auto &result:results){
+    const auto roles=QList<int>{OutputRole,StatusRole,ErrorRole,TargetRole,OutputBytesRole,SavingsRole,SavingsTextRole};
+    for(auto it=latest.cbegin();it!=latest.cend();++it){
+        const auto &result=it.value();
         if(result.row<0||result.row>=m_jobs.size())continue;
         auto &job=m_jobs[result.row];
-        trackJob(job,-1);
-        job.outputBytes=result.outputBytes;job.status=result.status;job.error=result.error;
-        trackJob(job,1);
-        if(first>=0 && result.row!=last+1){
-            emit dataChanged(index(first),index(last),{OutputRole,StatusRole,ErrorRole});
-            first=-1;
+        if(activeStatus(job.status))--m_active;
+        trackJob(job,-1);job.status=result.status;
+        if(result.final){
+            job.outputBytes=result.outputBytes;job.error=result.error;job.target=result.target;job.signature=result.signature;++processed;
+            if(job.status=="Converted")++m_batchDone;else if(job.status=="Skipped")++m_batchSkipped;else if(job.status=="Failed")++m_batchFailed;
         }
-        if(first<0)first=result.row;
-        last=result.row;++processed;
+        if(activeStatus(job.status))++m_active;
+        trackJob(job,1);
+        if(first>=0&&result.row!=last+1){emit dataChanged(index(first),index(last),roles);first=-1;}
+        if(first<0)first=result.row;last=result.row;
     }
-    if(first>=0)emit dataChanged(index(first),index(last),{OutputRole,StatusRole,ErrorRole});
-    m_processed+=processed;
-    m_progress=m_jobs.isEmpty()?0.0:double(m_processed)/m_jobs.size();
+    if(first>=0)emit dataChanged(index(first),index(last),roles);
+    m_processed+=processed;m_progress=m_batchTotal?double(m_processed)/m_batchTotal:0;
     emit progressChanged();refreshSummary();
 }
 void Converter::refreshSummary(){
@@ -340,20 +431,39 @@ void Converter::refreshSummary(){
     }
     emit summaryChanged();
 }
-void Converter::convertAll(){
+void Converter::convertAll(){startConversion({},true,false);}
+void Converter::convertSelected(const QStringList &keys){if(!keys.isEmpty())startConversion(keys,false,true);}
+void Converter::retryFailed(){
+    QStringList keys;for(const auto &job:m_jobs)if(job.status=="Failed")keys.append(job.canonical);
+    if(!keys.isEmpty())startConversion(keys,false,true);
+}
+void Converter::startConversion(const QStringList &keys,bool all,bool force){
     if(m_busy||m_jobs.isEmpty())return;
-    m_cancelled=false;m_processed=0;m_progress=0;emit progressChanged();setBusy(true);
+    QSet<QString> selected(keys.begin(),keys.end());
+    QVector<int> rows;
+    for(int i=0;i<m_jobs.size();++i)if(all||selected.contains(m_jobs[i].canonical))rows.append(i);
+    if(rows.isEmpty())return;
     const auto jobs=m_jobs;
     const QString folder=m_outputFolder,mode=m_mode;
     const int quality=m_quality,effort=m_effort,whiteTolerance=m_whiteTolerance;
     const bool removeWhite=m_removeWhite,skip=m_skipLarger&&!removeWhite,exact=m_exactAlpha,verify=m_verifyLossless;
-    const ResourcePolicy policy=resourcePolicy(m_performanceMode,int(jobs.size()));
+    const QString settingsSignature=QStringList{folder,mode,QString::number(quality),QString::number(effort),QString::number(whiteTolerance),QString::number(removeWhite),QString::number(skip),QString::number(exact),QString::number(verify)}.join("|");
+    resetBatch();m_batchTotal=rows.size();m_cancelled=false;m_batchClock.start();setBusy(true);
+    int first=-1,last=-1;
+    for(int i:rows){
+        auto &job=m_jobs[i];trackJob(job,-1);job.status="Waiting";job.error.clear();job.target.clear();job.outputBytes=0;job.signature.clear();
+        if(first>=0&&i!=last+1){emit dataChanged(index(first),index(last));first=-1;}
+        if(first<0)first=i;last=i;
+    }
+    if(first>=0)emit dataChanged(index(first),index(last));
+    emit progressChanged();refreshSummary();
+    const ResourcePolicy policy=resourcePolicy(m_performanceMode,int(rows.size()));
     m_resultTimer.start();
-    m_worker.setFuture(QtConcurrent::run([this,jobs,folder,mode,quality,effort,skip,exact,removeWhite,whiteTolerance,verify,policy]{
-        QVector<qint64> estimates; estimates.reserve(jobs.size());
+    m_worker.setFuture(QtConcurrent::run([this,jobs,rows,folder,mode,quality,effort,skip,exact,removeWhite,whiteTolerance,verify,policy,force,settingsSignature]{
+        QVector<qint64> estimates(jobs.size(),0);
         std::list<int> pending;
-        for(int i=0;i<jobs.size();++i){
-            estimates.append(jobs[i].status=="Converted"&&!removeWhite?0:memoryEstimate(jobs[i],mode,effort,removeWhite,verify));
+        for(int i:rows){
+            estimates[i]=memoryEstimate(jobs[i],mode,effort,removeWhite,verify);
             pending.push_back(i);
         }
         const qint64 initialBudget=std::max(64*MiB,std::min(policy.ceiling,availableMemory()*policy.memoryPercent/100));
@@ -364,7 +474,7 @@ void Converter::convertAll(){
         QSet<QString> reservedPaths;
         // A temporary file in the destination directory permits simultaneous writes;
         // QFile::rename refuses an existing destination, including an external collision.
-        auto writeOutput=[&](const ImageJob &job,const QByteArray &bytes)->QString {
+        auto writeOutput=[&](const ImageJob &job,const QByteArray &bytes,QString &target)->QString {
             const QString dir=folder.isEmpty()?QFileInfo(job.source).absolutePath():QDir(folder).absolutePath();
             if(!QDir().mkpath(dir))return "Unable to create output folder";
             QTemporaryFile temp(QDir(dir).filePath(".webpstudio-XXXXXX"));
@@ -390,7 +500,7 @@ void Converter::convertAll(){
                 const bool renamed=temp.rename(dest);
                 const bool collision=!renamed&&QFileInfo::exists(dest);
                 { const std::lock_guard<std::mutex> lock(outputMutex); reservedPaths.remove(key); }
-                if(renamed){temp.setAutoRemove(false);return {};}
+                if(renamed){temp.setAutoRemove(false);target=dest;return {};}
                 if(!collision)return "Unable to finalize output file: "+temp.errorString();
             }
         };
@@ -415,24 +525,26 @@ void Converter::convertAll(){
                 }
                 if(i<0)break;
                 const auto &job=jobs[i];
-                QString status="Converted",error;
+                QString status="Converted",error,target,signature;
                 qint64 bytes=0;
                 try {
-                    if(job.status=="Converted" && !removeWhite){
-                        status=job.status;error=job.error;bytes=job.outputBytes;
+                    const QFileInfo source(job.source);
+                    signature=settingsSignature+"|"+QString::number(source.size())+"|"+QString::number(source.lastModified().toMSecsSinceEpoch());
+                    if(!force&&job.status=="Converted"&&job.signature==signature&&QFileInfo::exists(job.target)){
+                        status=job.status;bytes=job.outputBytes;target=job.target;
                     } else {
-                        auto result=encode(job.source,mode,quality,effort,exact,removeWhite,whiteTolerance,verify,policy.internalThreads,skip?job.inputBytes:-1);
+                        auto result=encode(job.source,mode,quality,effort,exact,removeWhite,whiteTolerance,verify,policy.internalThreads,skip?source.size():-1,[this,i](const QString &stage){publishStage(i,stage);});
                         bytes=result.bytes.size();
                         if(!result.error.isEmpty()){status="Failed";error=result.error;bytes=0;}
-                        else if(skip && bytes>=job.inputBytes){status="Skipped";error="Output would not be smaller";bytes=0;}
+                        else if(skip && bytes>=source.size()){status="Skipped";error="Output would not be smaller";bytes=0;}
                         else {
-                            error=writeOutput(job,result.bytes);
+                            publishStage(i,"Writing");error=writeOutput(job,result.bytes,target);
                             if(!error.isEmpty()){status="Failed";bytes=0;}
                         }
                     }
                 } catch(const std::bad_alloc &) {status="Failed";error="Insufficient memory for this image";bytes=0;}
                 catch(...) {status="Failed";error="Unexpected conversion error";bytes=0;}
-                { const std::lock_guard<std::mutex> lock(m_resultsMutex);m_pendingResults.append({i,bytes,status,error}); }
+                { const std::lock_guard<std::mutex> lock(m_resultsMutex);m_pendingResults.append({i,bytes,status,error,target,signature,true}); }
                 { const std::lock_guard<std::mutex> lock(schedulerMutex);reserved-=estimates[i];--running; }
                 changed.notify_all();
             }
@@ -445,8 +557,16 @@ void Converter::convertAll(){
         for(auto &thread:threads)thread.join();
     }));
 }
-void Converter::cancel(){m_cancelled=true;}
-void Converter::revealOutput(){QString path=m_outputFolder;if(path.isEmpty()&&!m_jobs.isEmpty())path=QFileInfo(m_jobs.front().source).absolutePath();if(!path.isEmpty())QDesktopServices::openUrl(QUrl::fromLocalFile(path));}
+void Converter::cancel(){if(m_busy&&!m_cancelled.exchange(true))emit busyChanged();}
+void Converter::revealOutput(){revealOutputs();}
+void Converter::revealOutputs(){
+    QSet<QString> folders;
+    for(const auto &job:m_jobs)if(job.status=="Converted"&&!job.target.isEmpty()&&QFileInfo::exists(job.target))folders.insert(QFileInfo(job.target).absolutePath());
+    if(folders.isEmpty()&&!m_outputFolder.isEmpty())folders.insert(m_outputFolder);
+    if(folders.size()==1)QDesktopServices::openUrl(QUrl::fromLocalFile(*folders.begin()));
+    else if(folders.size()>1)emit notice("Outputs are in multiple folders. Reveal individual files from the file menu.");
+    else emit notice("No converted files yet");
+}
 void Converter::preset(const QString &name){
     if(m_busy)return;
     if(name=="Fast"||name=="Balanced"||name=="Optimized"||name=="Maximum compression"||name=="Pixel Perfect"){

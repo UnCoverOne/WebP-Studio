@@ -18,7 +18,7 @@ if (Test-Path $vswhere) {
             Where-Object { Test-Path $_ } | Select-Object -First 1
     }
 }
-$deployArgs = @('--release', '--qmldir', 'qml', '--dir', $dist, '--no-translations', '--no-virtualkeyboard')
+$deployArgs = @('--release', '--qmldir', 'qml', '--dir', $dist, '--no-translations')
 if ($crt) { $deployArgs += '--no-compiler-runtime' }
 if (-not $Compatibility) { $deployArgs += '--no-opengl-sw' }
 $deployArgs += "$dist/WebPStudio.exe"
@@ -34,13 +34,12 @@ foreach ($style in @('Fusion','Imagine','Material','Universal','Windows','Fluent
     $path = Join-Path $controls $style
     if (Test-Path $path) { Remove-Item $path -Recurse -Force }
     # The corresponding style-specific libraries are not used by Basic.
-    Get-ChildItem $dist -Filter "Qt6QuickControls2$style*.dll" | Remove-Item -Force
 }
 if (Test-Path "$dist/qmltooling") { Remove-Item "$dist/qmltooling" -Recurse -Force }
 
 # Preserve every advertised input codec and SVG icons. BMP and PNG are built
-# into QtGui; GIF, JPEG and TIFF require plugins. ICO is retained for Windows.
-$required = @('qgif.dll','qjpeg.dll','qtiff.dll','qsvg.dll','qico.dll')
+# into QtGui; GIF, JPEG and TIFF require plugins. ICO is retained for Windows; WebP is needed for converted-image previews.
+$required = @('qgif.dll','qjpeg.dll','qtiff.dll','qsvg.dll','qico.dll','qwebp.dll')
 if (Test-Path "$dist/imageformats") {
     Get-ChildItem "$dist/imageformats" -Filter '*.dll' |
         Where-Object { $_.Name -notin $required } | Remove-Item -Force

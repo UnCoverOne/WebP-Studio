@@ -11,7 +11,7 @@ Button {
     property bool destructive: false
     property string hint: text
     hoverEnabled: true
-    padding: 10
+    leftPadding: 9; rightPadding: 9; topPadding: 5; bottomPadding: 5
     spacing: 7
     implicitHeight: Theme.controlHeight
     implicitWidth: Math.max(Theme.controlHeight, contentItem.implicitWidth + leftPadding + rightPadding)
@@ -34,16 +34,18 @@ Button {
             text: root.text
             color: root.primary || root.selected ? Theme.accentText : Theme.text
             font.pixelSize: Theme.textSize
-            font.weight: Font.DemiBold
+            font.weight: Font.Medium
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideRight
         }
         Item { Layout.fillWidth: true }
     }
     background: Rectangle {
         radius: Theme.controlRadius
-        color: root.down ? Theme.pressed : root.hovered ? (root.destructive ? "#65b73447" : Theme.hover) : "#16ffffff"
+        color: root.down ? Theme.pressed : root.hovered ? (root.destructive ? "#65b73447" : Theme.hover) : "#0affffff"
         border.width: 1
-        border.color: root.activeFocus ? Theme.accent : Theme.line
+        border.color: root.activeFocus ? Theme.accent : root.hovered || root.primary || root.selected ? Theme.line : "#12ffffff"
         gradient: root.primary || root.selected ? accentGradient : null
         Gradient {
             id: accentGradient

@@ -9,12 +9,12 @@ import "components"
 ApplicationWindow {
     id: window
     width: 1180; height: 760
-    minimumWidth: 620; minimumHeight: 500
+    minimumWidth: 560; minimumHeight: 450
     visible: true; title: "WebP Studio"
     flags: Qt.Window | Qt.FramelessWindowHint
     color: Theme.canvas
     property bool inspectorOpen: true
-    readonly property bool compact: width < 860
+    readonly property bool compact: width < 850 || height < 550
     Binding { target: Theme; property: "dark"; value: converter.dark }
     palette.window: Theme.canvas
     palette.windowText: Theme.text
@@ -28,45 +28,47 @@ ApplicationWindow {
             GradientStop { position: 0; color: Theme.canvas }
             GradientStop { position: 1; color: Theme.canvasEnd }
         }
-        // Large soft pools of light, painted once by the scene graph.
-        Rectangle {
-            width: parent.width * .74; height: width; radius: width/2
-            x: -width * .34; y: -height * .52; opacity: Theme.dark ? .24 : .13
-            gradient: Gradient { GradientStop { position: 0; color: "#6799ea" } GradientStop { position: 1; color: "#006799ea" } }
-        }
-        Rectangle {
-            width: parent.width * .72; height: width; radius: width/2
-            x: parent.width-width*.60; y: parent.height-height*.55; opacity: Theme.dark ? .22 : .14
-            gradient: Gradient { GradientStop { position: 0; color: "#007d70d5" } GradientStop { position: 1; color: "#7d70d5" } }
-        }
     }
     ColumnLayout {
-        anchors.fill: parent; anchors.margins: 12; spacing: 10
-        WindowChrome { host: window; inspectorOpen: window.inspectorOpen; Layout.fillWidth: true; onToggleInspector: window.inspectorOpen = !window.inspectorOpen; onToggleTheme: converter.dark = !converter.dark }
+        anchors.fill:parent;anchors.margins:10;spacing:8
+        WindowChrome {host:window;inspectorOpen:window.compact?conversionDrawer.opened:window.inspectorOpen;Layout.fillWidth:true
+            onToggleInspector:window.toggleConversion()
+            onOpenSettings:appSettings.open()
+        }
         SplitView {
-            id: split
-            Layout.fillWidth: true; Layout.fillHeight: true
-            orientation: window.compact ? Qt.Vertical : Qt.Horizontal
-            handle: Item {
-                implicitWidth: 10; implicitHeight: 10
-                Rectangle { anchors.centerIn: parent; width: window.compact ? 28 : 3; height: window.compact ? 3 : 28; radius: 2; color: Theme.line }
-            }
+            id:split;Layout.fillWidth:true;Layout.fillHeight:true;orientation:Qt.Horizontal
+            handle:Item {implicitWidth:8;Rectangle{anchors.centerIn:parent;width:2;height:25;radius:1;color:Theme.line}}
             QueuePane {
-                backend: converter
-                SplitView.fillWidth: true; SplitView.fillHeight: true
-                SplitView.minimumWidth: 260; SplitView.minimumHeight: 160
-                onAddFiles: fileDialog.open(); onAddFolder: folderDialog.open()
+                id:queue;backend:converter;SplitView.fillWidth:true;SplitView.minimumWidth:320
+                onAddFiles:fileDialog.open();onAddFolder:folderDialog.open();onInspectFile:function(key){preview.inspect(key)}
             }
             SettingsPane {
-                backend: converter; visible: window.inspectorOpen
-                SplitView.preferredWidth: 322; SplitView.minimumWidth: 260; SplitView.maximumWidth: window.compact ? window.width : 440
-                SplitView.preferredHeight: window.compact ? split.height * .45 : split.height
-                SplitView.minimumHeight: 130
-                onChooseOutput: outputDialog.open()
+                backend:converter;visible:window.inspectorOpen&&!window.compact
+                SplitView.preferredWidth:290;SplitView.minimumWidth:245;SplitView.maximumWidth:400
             }
         }
-        StatusBar { backend: converter; Layout.fillWidth: true }
+        StatusBar {id:status;backend:converter;selectedKeys:queue.selectedKeys;Layout.fillWidth:true;onChooseOutput:outputDialog.open()}
     }
+    function toggleConversion(){if(window.compact){if(conversionDrawer.opened)conversionDrawer.close();else conversionDrawer.open()}else inspectorOpen=!inspectorOpen}
+    onCompactChanged:if(!compact&&conversionDrawer)conversionDrawer.close()
+    Popup {
+        id:conversionDrawer;parent:Overlay.overlay;modal:true;focus:true
+        width:Math.min(340,window.width-20);height:Math.max(0,window.height-30)
+        x:window.width-width-10;y:15;padding:6
+        background:GlassPanel{}
+        contentItem:ColumnLayout{
+            RowLayout{Layout.fillWidth:true;Item{Layout.fillWidth:true}GlassButton{symbol:"x";hint:"Close conversion settings";onClicked:conversionDrawer.close()}}
+            SettingsPane{backend:converter;Layout.fillWidth:true;Layout.fillHeight:true}
+        }
+    }
+    Dialog {
+        id:appSettings;title:"Application settings";modal:true;anchors.centerIn:Overlay.overlay
+        width:Math.min(380,window.width-24);padding:16
+        background:GlassPanel{}
+        contentItem:AppSettings{backend:converter}
+        standardButtons:Dialog.Close
+    }
+    PreviewDialog{id:preview;backend:converter}
     // Native resize handling preserves DPI-aware window operations.
     Repeater {
         model: [
@@ -91,8 +93,8 @@ ApplicationWindow {
     FolderDialog { id:folderDialog; title:"Add image folder"; onAccepted:converter.addUrls([selectedFolder]) }
     FolderDialog { id:outputDialog; title:"Choose output folder"; onAccepted:converter.outputFolder=selectedFolder.toLocalFile() }
     Shortcut { sequence: StandardKey.Open; enabled: !converter.busy; onActivated: fileDialog.open() }
-    Shortcut { sequence: "Ctrl+Return"; enabled: !converter.busy && converter.count>0; onActivated: converter.convertAll() }
-    Shortcut { sequence: "Ctrl+,"; onActivated: window.inspectorOpen = !window.inspectorOpen }
+    Shortcut { sequence: "Ctrl+Return"; enabled: !converter.busy && converter.count>0; onActivated: status.runAction() }
+    Shortcut { sequence: "Ctrl+,"; onActivated: appSettings.open() }
     Connections { target: converter; function onNotice(message) { toastLabel.text = message; toast.visible = true; toastTimer.restart() } }
     GlassPanel {
         id: toast; visible: false; z: 30

@@ -8,8 +8,8 @@ Item {
     required property Window host
     property bool inspectorOpen: true
     signal toggleInspector()
-    signal toggleTheme()
-    implicitHeight: 50
+    signal openSettings()
+    implicitHeight: 38
     RowLayout {
         anchors.fill: parent; spacing: 8
         Rectangle {
@@ -29,8 +29,8 @@ Item {
                 onDoubleClicked: root.host.visibility === Window.Maximized ? root.host.showNormal() : root.host.showMaximized()
             }
         }
-        GlassButton { symbol: Theme.dark ? "sun" : "moon"; hint: Theme.dark ? "Use light appearance" : "Use dark appearance"; onClicked: root.toggleTheme() }
-        GlassButton { symbol: "settings"; selected: root.inspectorOpen; hint: "Toggle conversion settings"; onClicked: root.toggleInspector() }
+        GlassButton { symbol: "settings"; hint: "Application settings"; onClicked: root.openSettings() }
+        GlassButton { text: "Conversion"; selected: root.inspectorOpen; hint: "Toggle conversion settings"; onClicked: root.toggleInspector() }
         Item { Layout.preferredWidth: 8 }
         GlassButton { symbol: "minus"; hint: "Minimize"; onClicked: root.host.showMinimized() }
         GlassButton { symbol: "square"; hint: "Maximize or restore"; onClicked: root.host.visibility === Window.Maximized ? root.host.showNormal() : root.host.showMaximized() }

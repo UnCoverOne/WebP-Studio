@@ -53,13 +53,21 @@ jobs:
       - name: Render UI smoke-test screenshot
         shell: pwsh
         run: |
+          # windeployqt ships qwindows, not the headless test platform.
+          $qtRoot = Split-Path -Parent (Split-Path -Parent (Get-Command windeployqt).Source)
+          $offscreen = Join-Path $qtRoot 'plugins/platforms/qoffscreen.dll'
+          if (!(Test-Path $offscreen)) { throw 'Qt offscreen test plugin missing' }
+          Copy-Item $offscreen dist/platforms/qoffscreen.dll
           $env:QT_QPA_PLATFORM = 'offscreen'
           $env:QT_QUICK_BACKEND = 'software'
           Remove-Item Env:QT_PLUGIN_PATH, Env:QML2_IMPORT_PATH, Env:QML_IMPORT_PATH -ErrorAction SilentlyContinue
+          $env:QT_PLUGIN_PATH = "$PWD/dist"
+          $env:QML_IMPORT_PATH = "$PWD/dist/qml"
           $env:QSG_RENDER_LOOP = 'basic'
           $process = Start-Process -FilePath "$PWD/dist/WebPStudio.exe" -ArgumentList '--screenshot' -WorkingDirectory "$PWD" -PassThru
           $exited = $process.WaitForExit(45000)
           if (!$exited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue }
+          Remove-Item dist/platforms/qoffscreen.dll -Force
           if (Test-Path WebPStudio-smoke.log) { Get-Content WebPStudio-smoke.log }
           if (!$exited) { throw "Offscreen GUI smoke test timed out after 45 seconds" }
           if ($process.ExitCode -ne 0) { throw "Offscreen GUI smoke test failed: $($process.ExitCode)" }

@@ -2,7 +2,7 @@ import QtQuick
 Image {
     property string name: ""
     property bool light: true
-    source: name.length ? Qt.resolvedUrl("../assets/lucide/"+name+(light?"-light":"-dark")+".svg") : ""
+    source: name.length ? "qrc:/qt/qml/WebPStudio/assets/lucide/"+name+(light?"-light":"-dark")+".svg" : ""
     sourceSize.width: 48
     sourceSize.height: 48
     width: 18; height: 18

@@ -10,6 +10,7 @@
 struct ImageJob {
     QString source;
     QString target;
+    QString canonical;
     QString name;
     qint64 inputBytes = 0;
     qint64 outputBytes = 0;
@@ -22,6 +23,7 @@ class Converter : public QAbstractListModel {
     Q_OBJECT
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool importing READ importing NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(QString outputFolder READ outputFolder WRITE setOutputFolder NOTIFY outputFolderChanged)
     Q_PROPERTY(QString mode READ mode WRITE setMode NOTIFY settingsChanged)
@@ -42,6 +44,7 @@ public:
     QVariant data(const QModelIndex &index, int role) const override;
     QHash<int,QByteArray> roleNames() const override;
     bool busy() const { return m_busy; }
+    bool importing() const { return m_importing; }
     double progress() const { return m_progress; }
     QString outputFolder() const { return m_outputFolder; }
     QString mode() const { return m_mode; }
@@ -79,14 +82,18 @@ signals:
 private:
     QVector<ImageJob> m_jobs;
     bool m_busy=false, m_skipLarger=true, m_exactAlpha=true, m_recursive=true;
-    bool m_dark=true, m_removeWhite=false;
+    bool m_dark=true, m_removeWhite=false, m_importing=false;
+    int m_done=0, m_skipped=0, m_failed=0, m_processed=0;
+    qint64 m_convertedInput=0, m_convertedOutput=0;
     int m_whiteTolerance=20;
     int m_quality=92, m_effort=9;
     double m_progress=0;
     QString m_mode="lossless", m_outputFolder, m_summary="Add images to get started";
     std::atomic_bool m_cancelled{false};
     QFutureWatcher<void> m_worker;
+    QFutureWatcher<QVector<ImageJob>> m_importWorker;
     void setBusy(bool busy);
     void refreshSummary();
+    void trackJob(const ImageJob &job, int direction);
     void applyResult(int row, qint64 outputBytes, const QString &status, const QString &error);
 };

@@ -1,38 +1,25 @@
 import QtQuick
+import WebPStudio
 
 Rectangle {
-    id: panel
-    property bool subtle: false
-    property bool dark: false
-    radius: 22
-    color: dark ? (subtle ? "#a52b4555" : "#b824354d") : (subtle ? "#a8ffffff" : "#c9ffffff")
-    Behavior on color { ColorAnimation { duration: 180 } }
+    id: root
+    property bool highlighted: false
+    radius: Theme.radius
+    color: Theme.glassBottom
     border.width: 1
-    border.color: dark ? "#50f7ffff" : "#eaffffff"
-    // Geometry fallback remains visible on software renderers; shader adds GPU glints.
-    Rectangle {
-        z: -1
-        anchors.fill: parent
-        anchors.margins: -5
-        radius: panel.radius + 5
-        color: panel.dark ? "#15243d62" : "#23526b94"
+    border.color: highlighted ? Theme.accent : Theme.line
+    gradient: Gradient {
+        GradientStop { position: 0; color: Theme.glassTop }
+        GradientStop { position: 1; color: Theme.glassBottom }
     }
-    Rectangle {
-        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
-        height: parent.height * 0.38
-        radius: parent.radius
-        opacity: panel.dark ? 0.22 : 0.38
-        gradient: Gradient { GradientStop { position: 0; color: "#ffffff" } GradientStop { position: 1; color: "#00ffffff" } }
-    }
+    // Static optical-style highlights; no continuously ticking timer or offscreen layer.
     ShaderEffect {
-        id: sheen
         anchors.fill: parent
         property real phase: 0
         property vector2d panelSize: Qt.vector2d(width, height)
-        property real darkMode: panel.dark ? 1.0 : 0.0
+        property real darkMode: Theme.dark ? 1 : 0
+        property real cornerRadius: root.radius
         fragmentShader: "qrc:/shaders/glass.frag.qsb"
-        opacity: .35
-        Timer { interval: 80; running: panel.visible; repeat: true; onTriggered: sheen.phase += .016 }
+        opacity: .7
     }
-    Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 22; rightMargin: 22; topMargin: 1 } height: 1; radius: 1; color: "#bbffffff" }
 }

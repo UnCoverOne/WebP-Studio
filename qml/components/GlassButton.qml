@@ -1,29 +1,57 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
+import WebPStudio
 
-Rectangle {
+Button {
     id: root
-    property alias text: caption.text
     property string symbol: ""
     property bool primary: false
-    property bool dark: false
-    property bool enabledButton: true
-    signal clicked()
-    implicitWidth: caption.implicitWidth + (symbol.length ? 64 : 37)
-    implicitHeight: 44
-    radius: 16
-    opacity: enabledButton ? 1 : 0.48
-    color: primary ? (area.pressed ? "#225cd3" : area.containsMouse ? "#447cff" : "#326df1") : dark ? (area.containsMouse ? "#60748a" : "#35516a") : (area.containsMouse ? "#ffffff" : "#dbffffff")
-    border.color: primary ? "#94c6ff" : dark ? "#78a2bc" : "#faffffff"
-    border.width: 1
-    Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; leftMargin: 12; rightMargin: 12; topMargin: 1 } height: 1; color: "#80ffffff" }
-    Row { anchors.centerIn: parent; spacing: 9
-        LucideIcon { visible: root.symbol.length>0; name: root.symbol; light: root.primary || root.dark; anchors.verticalCenter: parent.verticalCenter }
-        Text { id: caption; color: root.primary ? "#ffffff" : root.dark ? "#f1f8ff" : "#263d5a"; font.pixelSize: 13; font.weight: Font.DemiBold; anchors.verticalCenter: parent.verticalCenter }
+    property bool selected: false
+    property bool destructive: false
+    property string hint: text
+    hoverEnabled: true
+    padding: 10
+    spacing: 7
+    implicitHeight: Theme.controlHeight
+    implicitWidth: Math.max(Theme.controlHeight, contentItem.implicitWidth + leftPadding + rightPadding)
+    opacity: enabled ? 1 : .45
+    Accessible.name: hint
+    ToolTip.visible: hovered && hint !== "" && (text === "" || hint !== text)
+    ToolTip.text: hint
+    ToolTip.delay: 450
+    contentItem: RowLayout {
+        spacing: root.spacing
+        Item { Layout.fillWidth: true }
+        LucideIcon {
+            visible: root.symbol !== ""
+            name: root.symbol
+            light: root.primary || root.selected ? !Theme.dark : Theme.dark
+            Layout.preferredWidth: 16; Layout.preferredHeight: 16
+        }
+        Text {
+            visible: root.text !== ""
+            text: root.text
+            color: root.primary || root.selected ? Theme.accentText : Theme.text
+            font.pixelSize: Theme.textSize
+            font.weight: Font.DemiBold
+            elide: Text.ElideRight
+        }
+        Item { Layout.fillWidth: true }
     }
-    scale: area.pressed && enabledButton ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-    Behavior on opacity { NumberAnimation { duration: 150 } }
-    Behavior on color { ColorAnimation { duration: 155 } }
-    MouseArea { id: area; anchors.fill: parent; hoverEnabled: true; cursorShape: enabledButton ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if(enabledButton) root.clicked() }
+    background: Rectangle {
+        radius: Theme.controlRadius
+        color: root.down ? Theme.pressed : root.hovered ? (root.destructive ? "#65b73447" : Theme.hover) : "#16ffffff"
+        border.width: 1
+        border.color: root.activeFocus ? Theme.accent : Theme.line
+        gradient: root.primary || root.selected ? accentGradient : null
+        Gradient {
+            id: accentGradient
+            GradientStop { position: 0; color: root.down ? Theme.accentEnd : Theme.accent }
+            GradientStop { position: 1; color: root.hovered ? Theme.accent : Theme.accentEnd }
+        }
+        Behavior on color { ColorAnimation { duration: Theme.motion } }
+    }
+    scale: down ? .98 : 1
+    Behavior on scale { NumberAnimation { duration: Theme.motion; easing.type: Easing.OutCubic } }
 }

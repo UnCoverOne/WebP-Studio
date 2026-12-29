@@ -5,12 +5,15 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.6 REQUIRED COMPONENTS Core Gui Qml Quick QuickControls2 ShaderTools Concurrent)
 qt_standard_project_setup(REQUIRES 6.6)
 qt_add_executable(WebPStudio WIN32 src/main.cpp src/converter.cpp src/converter.h)
-set_source_files_properties(qml/Main.qml PROPERTIES QT_RESOURCE_ALIAS "Main.qml")
-set_source_files_properties(qml/components/GlassPanel.qml PROPERTIES QT_RESOURCE_ALIAS "components/GlassPanel.qml")
-set_source_files_properties(qml/components/GlassButton.qml PROPERTIES QT_RESOURCE_ALIAS "components/GlassButton.qml")
-set_source_files_properties(qml/components/LucideIcon.qml PROPERTIES QT_RESOURCE_ALIAS "components/LucideIcon.qml")
-qt_add_qml_module(WebPStudio URI WebPStudio VERSION 1.0
-  QML_FILES qml/Main.qml qml/components/GlassPanel.qml qml/components/GlassButton.qml qml/components/LucideIcon.qml
+file(GLOB QML_COMPONENTS CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "qml/components/*.qml")
+set(QML_SOURCES qml/Main.qml qml/Theme.qml ${QML_COMPONENTS})
+foreach(QML_FILE IN LISTS QML_SOURCES)
+  string(REGEX REPLACE "^qml/" "" QML_ALIAS "${QML_FILE}")
+  set_source_files_properties("${QML_FILE}" PROPERTIES QT_RESOURCE_ALIAS "${QML_ALIAS}")
+endforeach()
+set_source_files_properties(qml/Theme.qml PROPERTIES QT_QML_SINGLETON_TYPE TRUE)
+qt_add_qml_module(WebPStudio URI WebPStudio VERSION 1.0 RESOURCE_PREFIX /qt/qml
+  QML_FILES ${QML_SOURCES}
   RESOURCES assets/mark.svg
     assets/lucide/sun-light.svg
     assets/lucide/sun-dark.svg

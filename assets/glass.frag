@@ -9,6 +9,7 @@ layout(std140, binding = 0) uniform ShaderUniforms {
     float phase;
     vec2 panelSize;
     float darkMode;
+    float cornerRadius;
 } u;
 
 float gaussian(float value, float center, float width) {
@@ -30,5 +31,11 @@ void main() {
                   0.05 * bottomRim + 0.24 * glint + 0.055 * broadSheen + 0.035 * bokeh;
     alpha *= mix(1.0, 0.67, u.darkMode);
     vec3 tint = mix(vec3(0.98, 1.00, 1.00), vec3(0.77, 0.93, 1.00), u.darkMode);
-    fragColor = vec4(tint, clamp(alpha, 0.0, 0.55) * u.qt_Opacity);
+    vec2 halfSize = u.panelSize * 0.5;
+    float r = min(u.cornerRadius, min(halfSize.x, halfSize.y));
+    vec2 d = abs(p - halfSize) - halfSize + vec2(r);
+    float dist = length(max(d, vec2(0.0))) + min(max(d.x, d.y), 0.0) - r;
+    float mask = 1.0 - smoothstep(-1.0, 0.5, dist);
+    float a = clamp(alpha, 0.0, 0.55) * u.qt_Opacity * mask;
+    fragColor = vec4(tint * a, a);
 }

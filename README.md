@@ -4,11 +4,11 @@ A fully redesigned **Qt Quick / QML** Windows image converter, powered by **nati
 
 ## Features
 
-- Frameless, resizable Windows application with custom window chrome and light/dark glass-inspired materials.
+- Responsive frameless application shell with dark liquid-glass-inspired materials by default, alternative light theme, resizable inspector, consistent keyboard-accessible controls and a centralized theme.
 - Drag-and-drop images or folders, modern Windows multi-file picker, thumbnails and removal controls.
 - Pixel Perfect lossless encoding, near-lossless and lossy options; selectable compression effort.
 - Exact transparent RGB preservation, lossless decode verification, skip larger output, collision-safe filenames.
-- Asynchronous conversion and cancellation between images, batch status, persistent settings.
+- Background file discovery and batched queue insertion, bounded parallel conversion (up to two encodes; one for large images), cancellation between images, incremental batch statistics and persistent settings.
 - Offline operation; native static libwebp linking and packaged Qt dependencies.
 
 ## Build
@@ -25,7 +25,7 @@ GitHub Actions builds the project and runs the native lossless RGBA verification
 
 Native `libwebp.lib` and `libwebpmux.lib` are taken from the user-supplied Google libwebp 1.6.0 Windows x64 distribution. These are statically linked; licensing details are in the upstream [WebP repository](https://github.com/webmproject/libwebp).
 
-**Note:** True optical background refraction is not yet implemented. The current QML material system uses translucent surfaces, an animated GPU specular shader and shadows; it is a foundation for a richer shader layer. Lossless output preserves pixel values of decoded 8-bit sources, not original file bytes; JPEG cannot be made intrinsically lossless by converting it to WebP.
+**Note:** True optical background refraction is not yet implemented. The QML material system uses translucent gradients and a static rounded GPU specular shader. It does not continuously animate or render when idle. Lossless output preserves pixel values of decoded 8-bit sources, not original file bytes; JPEG cannot be made intrinsically lossless by converting it to WebP.
 
 ## Operational details
 
@@ -35,3 +35,12 @@ Native `libwebp.lib` and `libwebpmux.lib` are taken from the user-supplied Googl
 - Transparency underneath fully transparent pixels is also checked with the exact RGB setting.
 - Metadata/ICC/EXIF preservation and resize are not yet implemented and are **not claimed** as supported.
 - Qt licensing requirements apply to distribution. Review LGPL or commercial terms and provide appropriate notices for distributed builds.
+
+## Application shell and design system
+
+- `qml/Theme.qml`: shared color, typography, spacing, shape and motion tokens.
+- `qml/Main.qml`: adaptive layout, window resizing, dialog and shortcut routing.
+- `qml/components/`: reusable glass controls, window chrome, queue, conversion inspector and status bar. Components consume the same theme and the feature panes receive the converter model through an explicit backend property.
+- `src/converter.cpp`: local image discovery and encoding. The native codec and pixel verification remain unchanged; background import and bounded workers keep UI operations responsive.
+
+The inspector stacks below the queue on narrow windows. Ctrl+O opens files, Ctrl+Enter converts, and Ctrl+, toggles the inspector. Existing persisted appearance preferences are respected.
